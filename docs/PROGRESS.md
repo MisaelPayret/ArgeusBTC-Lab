@@ -319,3 +319,7 @@ su interfaz, antes de distribuir esta integracion:
   el monitor termico. Pruebas con worker inerte reproducen ambas fallas. Los
   callbacks del sensor siguen siendo sincronos y no tienen timeout, por lo que
   su bloqueo aun no esta protegido; no autoriza hashing ni benchmark.
+- 2026-12-01: pruebas nativas adicionales verifican continuacion entre lotes
+  hasta el nonce Genesis y el ultimo nonce `0xffffffff` sin desbordamiento,
+  con hashes contrastados mediante Python `hashlib`. CTest Release pasa; son
+  pocos hashes de prueba, no benchmark ni carga sostenida.

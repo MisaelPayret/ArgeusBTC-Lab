@@ -544,6 +544,59 @@ void testNonceSearchIsBoundedAndResumable()
     expectTrue("nonce below its hash target does not produce a candidate", !result.candidate);
 }
 
+void testNonceSearchContinuesAcrossBatchesWithoutSkippingGenesis()
+{
+    const BlockHeader header{
+        1,
+        {},
+        digestFromHex("3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"),
+        1231006505,
+        0x1d00ffff,
+        42,
+    };
+    const auto target = digestFromHex("000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f");
+    std::atomic_bool cancellation{false};
+
+    const auto first = argeus::bitcoin::searchNonceRange(
+        header, NonceRange{2083236891, 2083236894}, target, 2, cancellation);
+    expectTrue("first batch stops before genesis and reports its cursor",
+               first.hashesComputed == 2 && first.nextNonce == 2083236893 &&
+               !first.candidate && !first.rangeExhausted);
+
+    const auto second = argeus::bitcoin::searchNonceRange(
+        header, NonceRange{static_cast<std::uint32_t>(first.nextNonce), 2083236894},
+        target, 2, cancellation);
+    expectTrue("continuation finds genesis exactly once and exhausts range",
+               second.hashesComputed == 1 && second.nextNonce == 2083236894 &&
+               second.rangeExhausted && second.candidate &&
+               second.candidate->nonce == 2083236893 &&
+               toHex(second.candidate->hash, true) ==
+                   "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f");
+}
+
+void testNonceSearchIncludesLastNonceWithoutWrapping()
+{
+    const BlockHeader header{
+        1,
+        {},
+        digestFromHex("3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"),
+        1231006505,
+        0x1d00ffff,
+        0,
+    };
+    Target256 target{};
+    target.fill(0xff);
+    std::atomic_bool cancellation{false};
+
+    const auto result = argeus::bitcoin::searchNonceRange(
+        header, NonceRange{0xffffffffu, argeus::bitcoin::NonceSpaceSize}, target, 2, cancellation);
+    expectTrue("last nonce is hashed once and cursor does not wrap",
+               result.hashesComputed == 1 && result.nextNonce == argeus::bitcoin::NonceSpaceSize &&
+               result.rangeExhausted && result.candidate && result.candidate->nonce == 0xffffffffu &&
+               toHex(result.candidate->hash, true) ==
+                   "3229b625f91af61e746485bf7ed64dc6a77b1b3439e6e147c0af1ca6ef03e942");
+}
+
 void testNonceSearchHonorsCancellationAndRejectsInvalidInputs()
 {
     const BlockHeader header{};
@@ -716,6 +769,8 @@ int main()
     testConcurrentNonceAllocationsAreDisjoint();
     testNonceSearchFindsCandidateAgainstExactTarget();
     testNonceSearchIsBoundedAndResumable();
+    testNonceSearchContinuesAcrossBatchesWithoutSkippingGenesis();
+    testNonceSearchIncludesLastNonceWithoutWrapping();
     testNonceSearchHonorsCancellationAndRejectsInvalidInputs();
     testJobTemplateValidationAcceptsBoundedSnapshot();
     testJobTemplateValidationRejectsInvalidFieldsAndResourceLimits();
