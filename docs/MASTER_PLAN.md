@@ -1,9 +1,10 @@
 # DHE — Plan maestro para Windows
 
-Revision vigente: 2026-11-29. El usuario eligio trasladar el proyecto a esta
-PC y mantener Bitcoin SHA-256d. Plan actualizado; no hay motor, ejecutable ni
-benchmark implementados. [Prompt.md](Prompt.md) conserva la solicitud Android
-original; esta revision sustituye su plataforma y entrega principal.
+Revision vigente: 2026-12-01. El usuario eligio trasladar el proyecto a esta
+PC y mantener Bitcoin SHA-256d. Hay UI WPF, supervisor/heartbeat probado y
+busqueda nativa acotada; aun no existe un minero conectado ni benchmark.
+[Prompt.md](Prompt.md) conserva la solicitud Android original; esta revision
+sustituye su plataforma y entrega principal.
 
 ## Mission
 
@@ -25,14 +26,18 @@ La meta permanece abierta hasta demostrarse o documentarse su incumplimiento.
 
 ## Findings and constraints
 
-- Solo hay documentos en el repositorio, no software minero.
-- Runtime .NET disponible, sin SDKs listados en la inspeccion anterior; CMake
-  y compilador C++ no detectados. Aprovisionar herramientas es una tarea,
-  no prueba de imposibilidad tecnica. No se instalaron en esta revision.
+- Existe una UI WPF de vista previa y una biblioteca nativa C++17 portable.
+  La busqueda escalar de nonce esta limitada a 4096 hashes por llamada y no se
+  ejecuta desde la UI ni desde el worker de heartbeat.
+- .NET SDK 10.0.404, CMake 4.4.4 y Visual Studio Build Tools 2022/MSVC 19.44
+  estan instalados localmente. Release de Core/Desktop y CMake/CTest pasan;
+  falta cerrar la procedencia/checksum de herramientas para distribucion.
 - CPUID informa SHA x86; AVX2 disponible al runtime. Confirmar capacidades
   nuevamente al iniciar el programa y conservar fallback escalar.
-- No se obtuvo temperatura CPU fiable ni potencia al enchufe. Resolver
-  sensores es un gate previo a cualquier benchmark de carga sostenida.
+- El estado AC se consulta por API de Windows. La temperatura visible usa
+  HWiNFO o ACPI, pero no se ha validado una fuente para autorizar carga; no hay
+  potencia al enchufe medida. Validar sensor y conectarlo al controlador es un
+  gate previo a cualquier benchmark de carga.
 - TDP de fabricante no equivale a consumo medido ni limite termico seguro.
 - A 1 TH/s y 15 W hipoteticos se necesitarian 15 J/TH, equivalentes a
   15 pJ/candidato. No es una medicion ni un limite fisico demostrado.
@@ -51,7 +56,7 @@ La meta permanece abierta hasta demostrarse o documentarse su incumplimiento.
 ## Product scope for the first usable increment
 
 1. Proyecto Windows reproducible y ejecutable x64 instalable o portable.
-2. Portable, independently testable SHA-256 and SHA-256d in native C++.
+2. Portable, independently testable SHA-256/SHA-256d and bounded nonce search.
 3. A real offline hash benchmark with measured counts and elapsed time.
 4. Control visible de inicio/pausa/stop, Job Object, limites CPU y termicos.
 5. Stratum V1 integration only after the byte layout, endianness, job parsing,
@@ -78,38 +83,40 @@ WPF / C# UI (Windows x64)
             └── portable native C++ core
                  ├── SHA-256 and SHA-256d reference implementation
                  ├── Bitcoin header/work serialization and target checks
-                 ├── nonce-range workers and cancellation
+                 ├── bounded nonce-range search and cancellation
                  └── benchmark variants, enabled only after correctness
 ```
 
 Mantener hashing independiente de Windows y de la UI. C# coordina sensores,
 lifecycle, red, configuracion y presentacion; C++ posee hashing y rangos de
-trabajo. Un protocolo IPC local limitado permite abortar el proceso minero
-si falla el controlador. No crear un framework generico de plugins.
+trabajo. El Job Object y el heartbeat IPC local ya supervisan un worker inerte;
+el protocolo de jobs/resultados y el enlace con el nucleo nativo siguen
+pendientes. No crear un framework generico de plugins.
 
-Estructura propuesta: `desktop/` (UI, controller, monitoring, pool, data),
-`native/` (crypto, mining, optimization), `tests/` y `docs/`.
-Ver detalles en [ARCHITECTURE.md](ARCHITECTURE.md).
+Estructura actual: `src/ArgeusBTC.Desktop` (WPF/servicios), `src/ArgeusBTC.Core`
+(contratos y logica pura), `native/` (C++/CMake), `tests/` y `docs/`.
+La separacion controller/monitoring/pool/data de arriba es el objetivo de
+arquitectura, no implica que esas rutas esten completas. Ver
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Staged delivery
 
 | Stage | Deliverable | Acceptance evidence |
 |---|---|---|
-| 0. Plan and research | This plan and supporting documents | Constraints, risks, sources, and gates are explicit |
-| 1. Build foundation and sensors | MSVC/CMake, .NET SDK; validar sensor y supervisor | Build host; falla segura de telemetria/cancelacion |
-| 2. Hash core | SHA-256/SHA-256d native library | Implemented and verified: NIST, boundary, multi-block, and Bitcoin genesis vectors pass; no mining loop |
-| 3. Benchmark | Offline repeatable benchmark | Measured hash count/time; no fabricated power or temperature |
-| 4. Windows laboratory | UI minima, perfiles y kernels verificados | Stop <=1 s; limites y sesiones con AC/sensores validos |
-| 5. Work processing | Header serialization, target, extranonce and stale-job rules | Differential tests against independent reference data |
+| 0. Plan and research | This plan and supporting documents | Complete for current scope; revisit sources/licensing before release |
+| 1. Build foundation and safety | MSVC/CMake/.NET, Job Object, heartbeat, AC and validated temperature | Toolchain and process supervision tested; temperature sensor and UI gate remain pending |
+| 2. Hash core | SHA-256/SHA-256d plus bounded cancellable nonce search | Native CTest passes NIST, boundary, multi-block, genesis and candidate checks; not connected to a worker |
+| 3. Benchmark | Offline repeatable benchmark | Not started; requires worker integration and validated sensor/controller |
+| 4. Windows laboratory | Visible lifecycle, thermal control and measured profiles | Preview UI and fail-closed session guard exist; UI wiring, sensor validation and load trials remain |
+| 5. Work processing | Header serialization, target, extranonce and complete job contract | Offline pieces and nonce search tested; complete job context and IPC integration pending |
 | 6. Pool transport | Stratum V1 subset, TLS, reconnect, submissions | A named pool confirms real accepted shares |
 | 7. Accounting | Pool API/statistics and payment verification | Each status maps to a source and is not conflated |
 | 8. Device/release | Repeated sustained trials and Windows executable | Mediciones reproducibles; revision de claims y distribucion |
 
-El controlador minimo es requisito del benchmark de etapa 3, no una
-proteccion que se agrega despues. Investigacion continua tras baseline y
-mantiene gates de exactitud. Plazos orientativos, no garantia: 1-3 dias para
-toolchain/sensores, 2-5 para nucleo/tests, 2-5 para benchmark/control, 3-7
-para UI/pool y 2-5 para validacion; descubrimiento cientifico sin plazo.
+El orden de trabajo sigue gates verificables, no estimaciones de calendario:
+primero cerrar sensor y contrato del worker; despues un ensayo offline corto
+con limites; solo entonces medir baseline y optimizar. Ninguna mejora autoriza
+a saltarse los gates termicos.
 
 Stages 1–3 are the first engineering milestone. Pool acceptance, target-device
 thermal behavior, and payment verification depend on external equipment and
@@ -117,9 +124,10 @@ services and must remain marked pending until exercised.
 
 ## Dependencies and interfaces
 
-- C++17, MSVC Build Tools, CMake y CTest para hashing y pruebas host.
-- C#/.NET SDK LTS soportado y WPF para Windows. Fijar versiones concretas y
-  checksums al preparar la primera build; no hay versiones probadas aun.
+- C++17, MSVC Build Tools, CMake y CTest para hashing y pruebas host; versiones
+  instaladas y Release verificado en este equipo.
+- C#/.NET 10 SDK y WPF para Windows; SDK instalado localmente y tests Release
+  verificados. Pin/checksum de herramientas sigue siendo tarea de release.
 - API Windows para Job Object, AC/suspension y credenciales DPAPI/Credential
   Manager; SQLite cuando exista historial que persistir.
 - Proveedor CPU termico identificado, compatible, con licencia/permisos
@@ -157,7 +165,7 @@ services and must remain marked pending until exercised.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Toolchain Windows ausente | No executable or native tests yet | Aprovisionar y verificar versiones; no fabricar build |
+| Temperature sensor unvalidated | Unsafe or misleading load results | No benchmark con carga hasta validar fuente, frescura y fail-closed stop |
 | Meta 1 TH/s sin evidencia | Puede no alcanzarse ni existir ruta viable | Medir baseline y mejoras; declarar brecha, nunca fabricar logro |
 | CPU no competitiva economicamente | No practical block reward; pool may reject/ignore tiny work | Sin promesas de ingresos; comprobar dificultad y politica del pool |
 | No uniform Stratum V1 specification | Incorrect shares or incompatible pool behavior | Define a pool-specific compatibility matrix; use fixtures and independent serialization tests |

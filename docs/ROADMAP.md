@@ -2,7 +2,7 @@
 
 Status is maintained in `PROGRESS.md`. Each milestone has explicit evidence;
 planned work is not described as implemented.
-Revision Windows: 2026-11-29. Meta 1 TH/s no demostrada, sin plazo de
+Revision Windows: 2026-12-01. Meta 1 TH/s no demostrada, sin plazo de
 descubrimiento. Android y otras monedas quedan fuera del MVP.
 
 ## Milestone 0 — Research and plan
@@ -17,11 +17,15 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 
 - [x] Interfaz WPF completa sin motor (fase 1 de UI), con compuertas y modo
   simulado rotulado.
-- [ ] Aprovisionar MSVC/CMake y fijar versiones/checksums (.NET SDK 10.0.404
-  local ya disponible).
+- [x] Aprovisionar toolchain local: .NET SDK 10.0.404, CMake 4.4.4 y
+  MSVC 19.44; builds y pruebas Release pasan. Checksum/procedencia para release
+  todavia pendiente.
 - [ ] Validar sensor CPU, AC y caducidad; no autorizar carga sin ellos.
-- [ ] Probar supervisor Job Object, cap CPU, heartbeat y stop <=1 s.
-- [ ] Registrar build host y condiciones sin pruebas de carga sostenida aun.
+- [x] Probar Job Object, cap CPU, heartbeat y parada del proceso inerte.
+- [ ] Validar la lectura de temperatura como sensor de seguridad y conectar
+  el gate de inicio a la UI; el sensor actual es solo informativo.
+- [x] Registrar hardware/toolchain y dejar constancia de que no hubo carga
+  sostenida.
 
 ## Milestone 2 — Correct SHA-256d baseline
 
@@ -30,7 +34,12 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   input, and Bitcoin genesis header serialization/hash.
 - [x] Compare against an independent implementation and record byte-order
   conventions.
-- [ ] Definir proceso worker/IPC limitado y ledger de rangos no solapados.
+- [x] Implementar busqueda nonce escalar por lotes de hasta 4096, cancelacion
+  y cursor reanudable; CTest comprueba candidato Genesis y limites.
+- [x] Implementar Job Object y heartbeat local `CurrentUserOnly` para un worker
+  inerte; probar perdida/timeout y parada.
+- [ ] Definir el protocolo acotado de jobs/resultados entre worker y core;
+  nonce search aun no esta conectado al proceso supervisado.
 
 ## Milestone 3 — Offline benchmark
 
@@ -45,7 +54,12 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - [ ] WPF minima con inicio/stop/pausa, estado y ultimo benchmark real.
 - [ ] Perfiles provisionales: 2/4/6 workers con caps 20/35/50%, no permisos
   automaticos para escalar; elegir por mediciones y respuesta interactiva.
-- [ ] Reducir a 70 C, pausa 80 C, reanudar pausa termica bajo 65 C/60 s.
+- [x] Modelar reducir a 70 C, pausa 80 C, recuperacion bajo 65 C/60 s y stop
+  enclavado ante sensor invalido/consentimiento retirado.
+- [x] La sesion supervisada detiene ante cualquier accion distinta de
+  `Continue`; sin IPC para ajustar carga, `ReduceWork` tambien para el proceso.
+- [ ] Conectar gate y monitor a la UI con sensor validado; no auto-reanudar
+  procesos detenidos.
 - [ ] Probar sensor ausente/caducado, AC desconectado, suspension/cierre.
 - [ ] Sin GPU, autostart, bloqueo de suspension ni tuning privilegiado.
 
@@ -93,6 +107,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   targets distinct.
 - [x] Allocate thread-safe, non-overlapping nonce ranges; stop at exhaustion
   without wrapping.
+- [x] Search a bounded nonce range against a target with atomic cancellation;
+  return at most one candidate and the next untested nonce.
 - [x] Apply BIP 310 version bits to a job version and reject bits outside the
   supplied negotiated mask.
 - [ ] Choose a pool only after documenting its minimum difficulty, worker
@@ -129,6 +145,11 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - [ ] Si no se alcanza, registrar rendimiento y brecha sin elevar limites.
 
 ## Historial
+
+- 2026-12-01: se sincroniza este roadmap con la implementacion comprobada.
+  Toolchain, supervisor/heartbeat, guard termico fail-closed y busqueda nativa
+  acotada estan implementados; el sensor validado, la integracion worker-core,
+  el benchmark y el gate de inicio en UI siguen pendientes.
 
 - 2026-11-29: ruta Android sustituida por Windows. Las tareas anteriores de
   APK/NDK no se completaron: quedan fuera del alcance elegido, no hechas.

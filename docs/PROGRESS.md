@@ -41,7 +41,7 @@ Last updated: 2026-12-01
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
 | SHA-256d native core | Bounded search implemented | SHA-256d C++17 escalar y busqueda cancelable en lotes de hasta 4096 nonces; CMake + CTest pasan. Sin benchmark ni integracion con worker |
-| Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
+| Offline benchmark | Not started | Bloqueado hasta integrar worker-core y validar sensor/controlador termico |
 | Smart controller and WPF | Partial | La sesion supervisada ahora detiene el proceso ante reducir/pausar/stop; API aun sin conectar a la UI o sensor validado, sin ajuste de carga ni perfiles medidos |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, busqueda nonce, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni protocolo de jobs |
 | Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
@@ -64,18 +64,20 @@ Last updated: 2026-12-01
 
 ## Next actions
 
-1. Parsear mensajes restantes, comprobar otras reglas de coinbase e integrar
-   la preparacion completa del job; validar `nBits` esperado desde contexto de
-   cadena. `BuildWithBip34Height` requiere que el caller suministre altura y
-   estado de activacion. La convencion de dificultad se verificara con el pool
-   elegido antes de conectar.
-2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y
-   probar supervisor, AC, heartbeat, stop y sensor ausente con el controlador.
-3. Medir baseline seguro y kernels existentes; despues optimizaciones x86.
-4. Integrar framing en una conexion con TLS, limites y timeouts solo despues
-   de validar sensor/supervisor. Antes de elegir pool o pedir una direccion
-   publica, comprobar compatibilidad, dificultad minima, TLS, comisiones y
-   politica de pagos.
+1. Cerrar el contrato de worker-core: job/header inmutable, rangos no
+   solapados, lotes limitados, cancelacion y candidatos verificables. El worker
+   actual solo emite heartbeat.
+2. Validar un sensor de CPU apto para seguridad y conectar sensor, AC,
+   consentimiento y parada termica a la UI. La lectura actual es informativa;
+   no autoriza carga.
+3. Solo despues de esos gates, hacer un ensayo offline corto supervisado y
+   medir baseline con conteos reales; no informar potencia ni eficiencia sin
+   medicion directa.
+4. Completar reglas de coinbase/contexto `nBits`, y luego optimizar kernels
+   contra la referencia escalar con pruebas diferenciales.
+5. Integrar Stratum/TLS despues de elegir y verificar compatibilidad de pool,
+   dificultad, comisiones y politica de pagos; no hay conexion ni wallet
+   necesarias ahora.
 
 ## Temperatura de CPU para consulta
 
