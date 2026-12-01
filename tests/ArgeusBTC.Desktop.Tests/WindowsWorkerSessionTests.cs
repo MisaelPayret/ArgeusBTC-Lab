@@ -180,6 +180,43 @@ public class WindowsWorkerSessionTests
     }
 
     [Fact]
+    public async Task Thermal_guard_does_not_miss_a_hot_sample_followed_by_a_cool_sample()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        state.PublishTemperature(new TemperatureReading(70, DateTimeOffset.UtcNow, "test sensor"));
+        state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"));
+
+        var action = await session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(), TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
+        Assert.Equal(ThermalAction.ReduceWork, action);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Thermal_observation_queue_overflow_fails_closed_and_stops_the_worker()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        for (var i = 1; i < ThermalSafetyState.ObservationCapacity; i++)
+        {
+            state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"));
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor")));
+
+        Assert.Equal("Thermal observation queue overflowed; the worker must stop for safety.", error.Message);
+        var monitorError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            session.MonitorThermalSafetyAsync(
+                state, new ThermalPolicy(), TimeSpan.FromMilliseconds(100), CancellationToken.None));
+
+        Assert.Same(error, monitorError);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public async Task Sensor_failure_cannot_be_overwritten_before_the_guard_observes_it()
     {
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
@@ -191,6 +228,23 @@ public class WindowsWorkerSessionTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.MonitorThermalSafetyAsync(
             state, new ThermalPolicy(), TimeSpan.FromMilliseconds(25), CancellationToken.None));
 
+        Assert.Equal("Sensor failed.", error.Message);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Sensor_failure_wakes_a_guard_waiting_for_the_next_sample()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(), TimeSpan.FromSeconds(2), CancellationToken.None);
+        await Task.Delay(100);
+
+        state.ReportSensorFailure(new InvalidOperationException("Sensor failed."));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            guard.WaitAsync(TimeSpan.FromSeconds(1)));
         Assert.Equal("Sensor failed.", error.Message);
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
     }
@@ -231,11 +285,11 @@ public class WindowsWorkerSessionTests
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
         var state = FreshThermalState(55);
         var guard = session.MonitorThermalSafetyAsync(
-            state, new ThermalPolicy(), TimeSpan.FromMilliseconds(25), CancellationToken.None);
+            state, new ThermalPolicy(), TimeSpan.FromSeconds(2), CancellationToken.None);
 
         state.RevokeConsent();
 
-        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(1)));
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
     }
 

@@ -60,10 +60,12 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   `Continue`; sin IPC para ajustar carga, `ReduceWork` tambien para el proceso.
 - [x] Separar el guard del productor termico y probar que una lectura bloqueada
   caduca y detiene al worker inerte; el reloj de frescura es monotono.
+- [x] Procesar cada lectura termica publicada en orden; el desborde de la cola
+  acotada detiene al worker en vez de perder muestras silenciosamente.
 - [ ] Conectar gate y monitor a la UI con sensor validado; no auto-reanudar
   procesos detenidos.
-- [ ] Asegurar que ninguna observacion termica peligrosa se pierda entre
-  snapshots antes de permitir carga; validar ciclo de vida del productor.
+- [ ] Validar el productor/sensor real, su ciclo de vida y que publique cada
+  lectura disponible antes de autorizar carga.
 - [ ] Probar sensor ausente/caducado, AC desconectado, suspension/cierre.
 - [ ] Sin GPU, autostart, bloqueo de suspension ni tuning privilegiado.
 

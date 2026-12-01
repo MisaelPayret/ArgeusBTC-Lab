@@ -337,17 +337,19 @@ exists yet. It does not resume a stopped process and is not wired to the UI or
 the display-only sensor; hardware-load approval remains blocked. Invalid guard
 configuration also stops the worker and reports the error, and loss of the
 heartbeat cancels the thermal monitor. The producer publishes immutable
-readings with their original acquisition timestamps; the guard never invokes
-the producer and stops when the last sample expires, including if the producer
-blocks. The monotonic freshness deadline cannot be renewed by republishing the
-same timestamp or by moving the wall clock backwards. A missing reading or
-reported sensor exception is latched, and consent can only be revoked for that
-state. The independent consent path must not depend on the sensor producer.
-The guard polls the latest snapshot, so intermediate readings can be missed;
-handling every unsafe observation remains necessary before authorizing load.
-Scheduling and process termination can be delayed by Windows; no hard real-time
-shutdown deadline is guaranteed. Producer lifecycle, actual sensor validation,
-and integration with the startup gate remain pending.
+readings with their original acquisition timestamps into a bounded FIFO queue;
+the guard never invokes the producer and evaluates every published sample,
+including a brief hot sample followed by a cooler one. Queue overflow is
+reported as a safety error and stops the worker. The guard stops when the last
+sample expires, including if the producer blocks. The monotonic freshness
+deadline cannot be renewed by republishing the same timestamp or by moving the
+wall clock backwards. A missing reading or reported sensor exception is
+latched and wakes the guard; consent revocation also wakes it. The independent
+consent path must not depend on the sensor producer. This preserves samples
+that the producer publishes, not readings the sensor itself fails to expose.
+Scheduling and process termination can be delayed by Windows; no hard
+real-time shutdown deadline is guaranteed. Producer lifecycle, actual sensor
+validation, and integration with the startup gate remain pending.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

@@ -325,12 +325,12 @@ su interfaz, antes de distribuir esta integracion:
   con hashes contrastados mediante Python `hashlib`. CTest Release pasa; son
   pocos hashes de prueba, no benchmark ni carga sostenida.
 - 2026-12-01: el guard termico ya no ejecuta callbacks de sensor ni de
-  consentimiento. Un snapshot atomico conserva la fecha real de la lectura;
-  bloqueo del productor, lectura caducada o revocacion detienen al worker
-  inerte. La caducidad tambien usa reloj monotono y no se renueva al repetir
-  una muestra; ausencia y error de sensor quedan enclavados. Se reprodujo el
-  bloqueo anterior y se probo la correccion. La UI y un sensor validado siguen
-  pendientes; el monitor solo ve el ultimo snapshot, puede perder lecturas
-  intermedias y Windows no garantiza un tiempo de parada estricto. Ninguna
-  de estas pruebas autoriza hashing, benchmark o carga sostenida. Release:
-  Core 282/282, Desktop 55/55 y CTest 1/1.
+  consentimiento. Un productor bloqueado no frena el guard; cada lectura se
+  conserva en una cola FIFO acotada de 64 entradas, y un desborde se reporta
+  como error y detiene al worker. Pruebas reproducen una lectura de 70 C
+  seguida de 55 C antes del chequeo, el desborde, la caducidad monotona, las
+  lecturas ausentes y la revocacion. La UI, ciclo de vida del productor y
+  sensor validado siguen pendientes; Windows no garantiza tiempo de parada
+  estricto ni se recuperan lecturas que el propio sensor no expone. Nada de
+  esto autoriza hashing, benchmark o carga sostenida. Release: Core 282/282,
+  Desktop 58/58 y CTest 1/1.

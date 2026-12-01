@@ -64,50 +64,97 @@ internal sealed class WindowsWorkerSession : IDisposable
                 _monitorCancellation.Token);
             var controller = new ThermalSafetyController();
             var freshnessWindow = TimeSpan.FromSeconds(policy.StaleAfterSeconds);
+            ThermalSafetyObservation? latestObservation = null;
             DateTimeOffset? lastReadingTimestamp = null;
             long freshnessStart = 0;
             var freshnessBudget = TimeSpan.Zero;
             while (true)
             {
                 thermalCancellation.Token.ThrowIfCancellationRequested();
-                var observation = state.Temperature;
-                if (observation.Error is { } sensorError)
+                if (state.SensorError is { } sensorError)
                 {
                     ExceptionDispatchInfo.Capture(sensorError).Throw();
                 }
 
-                var action = controller.Evaluate(
-                    observation.Reading,
-                    policy,
-                    state.Clock.GetUtcNow(),
-                    state.HasConsent);
-                if (action != ThermalAction.Continue)
-                {
-                    Stop();
-                    return action;
-                }
-
-                var readingTimestamp = observation.Reading!.Timestamp;
-                if (lastReadingTimestamp is { } last && readingTimestamp < last)
+                if (state.IsSensorUnavailable)
                 {
                     Stop();
                     return ThermalAction.Stop;
                 }
 
-                if (lastReadingTimestamp is null || readingTimestamp > lastReadingTimestamp)
+                var observationsRead = 0;
+                while (observationsRead < ThermalSafetyState.ObservationCapacity &&
+                       state.TryReadTemperature(out var observation))
                 {
-                    var ageAtPublication = observation.PublishedAt - readingTimestamp;
-                    if (ageAtPublication < TimeSpan.Zero || ageAtPublication >= freshnessWindow ||
-                        (lastReadingTimestamp is not null &&
-                         state.Clock.GetElapsedTime(freshnessStart, observation.PublishedTimestamp) >= freshnessBudget))
+                    observationsRead++;
+                    if (observation.Reading is not { } reading)
+                    {
+                        continue;
+                    }
+
+                    latestObservation = observation;
+                    var readingTimestamp = reading.Timestamp;
+                    var action = controller.Evaluate(
+                        reading,
+                        policy,
+                        state.Clock.GetUtcNow(),
+                        state.HasConsent);
+                    if (action != ThermalAction.Continue)
+                    {
+                        Stop();
+                        return action;
+                    }
+
+                    if (lastReadingTimestamp is { } last && readingTimestamp < last)
                     {
                         Stop();
                         return ThermalAction.Stop;
                     }
 
-                    lastReadingTimestamp = readingTimestamp;
-                    freshnessStart = observation.PublishedTimestamp;
-                    freshnessBudget = freshnessWindow - ageAtPublication;
+                    if (lastReadingTimestamp is null || readingTimestamp > lastReadingTimestamp)
+                    {
+                        var ageAtPublication = observation.PublishedAt - readingTimestamp;
+                        if (ageAtPublication < TimeSpan.Zero || ageAtPublication >= freshnessWindow ||
+                            (lastReadingTimestamp is not null &&
+                             state.Clock.GetElapsedTime(freshnessStart, observation.PublishedTimestamp) >=
+                             freshnessBudget))
+                        {
+                            Stop();
+                            return ThermalAction.Stop;
+                        }
+
+                        lastReadingTimestamp = readingTimestamp;
+                        freshnessStart = observation.PublishedTimestamp;
+                        freshnessBudget = freshnessWindow - ageAtPublication;
+                    }
+                }
+
+                if (latestObservation?.Reading is not { } latestReading)
+                {
+                    Stop();
+                    return ThermalAction.Stop;
+                }
+
+                if (state.SensorError is { } producerError)
+                {
+                    ExceptionDispatchInfo.Capture(producerError).Throw();
+                }
+
+                if (state.IsSensorUnavailable)
+                {
+                    Stop();
+                    return ThermalAction.Stop;
+                }
+
+                var latestAction = controller.Evaluate(
+                    latestReading,
+                    policy,
+                    state.Clock.GetUtcNow(),
+                    state.HasConsent);
+                if (latestAction != ThermalAction.Continue)
+                {
+                    Stop();
+                    return latestAction;
                 }
 
                 var remaining = freshnessBudget - state.Clock.GetElapsedTime(
@@ -118,7 +165,7 @@ internal sealed class WindowsWorkerSession : IDisposable
                     return ThermalAction.Stop;
                 }
 
-                await Task.Delay(
+                await state.WaitForTemperatureAsync(
                     remaining < sampleInterval ? remaining : sampleInterval,
                     thermalCancellation.Token).ConfigureAwait(false);
             }
