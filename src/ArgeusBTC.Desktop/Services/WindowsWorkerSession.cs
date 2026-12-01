@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Threading;
+using ArgeusBTC.Core.Safety;
 
 namespace ArgeusBTC.Desktop.Services;
 
@@ -32,6 +34,74 @@ internal sealed class WindowsWorkerSession : IDisposable
     public Task Completion { get; }
 
     public Task ProcessExit => _process.WaitForExitAsync();
+
+    public async Task<ThermalAction> MonitorThermalSafetyAsync(
+        Func<TemperatureReading?> readTemperature,
+        Func<bool> hasUserConsent,
+        ThermalPolicy policy,
+        TimeSpan sampleInterval,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(readTemperature);
+        ArgumentNullException.ThrowIfNull(hasUserConsent);
+        ArgumentNullException.ThrowIfNull(policy);
+        if (!policy.IsCoherent)
+        {
+            throw new ArgumentException("Thermal policy is incoherent.", nameof(policy));
+        }
+
+        var maximumInterval = TimeSpan.FromSeconds(policy.StaleAfterSeconds).Ticks / 2;
+        if (sampleInterval <= TimeSpan.Zero || sampleInterval.Ticks > maximumInterval)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(sampleInterval),
+                "Thermal samples must be checked at least twice within the sensor freshness window.");
+        }
+
+        using var thermalCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            _monitorCancellation.Token);
+        try
+        {
+            var controller = new ThermalSafetyController();
+            while (true)
+            {
+                thermalCancellation.Token.ThrowIfCancellationRequested();
+                var action = controller.Evaluate(
+                    readTemperature(),
+                    policy,
+                    DateTimeOffset.UtcNow,
+                    hasUserConsent());
+                if (action != ThermalAction.Continue)
+                {
+                    Stop();
+                    return action;
+                }
+
+                await Task.Delay(sampleInterval, thermalCancellation.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (_monitorCancellation.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception safetyError)
+        {
+            try
+            {
+                Stop();
+            }
+            catch (Exception stopError) when (stopError is Win32Exception or ObjectDisposedException)
+            {
+                throw new AggregateException(
+                    "Thermal safety monitoring failed and the worker could not be stopped.",
+                    safetyError,
+                    stopError);
+            }
+
+            throw;
+        }
+    }
 
     public static async Task<WindowsWorkerSession> StartAsync(
         string executablePath,

@@ -1,4 +1,5 @@
 using System.IO;
+using ArgeusBTC.Core.Safety;
 using ArgeusBTC.Desktop.Services;
 
 namespace ArgeusBTC.Desktop.Tests;
@@ -39,6 +40,61 @@ public class WindowsWorkerSessionTests
             session.Completion.WaitAsync(TimeSpan.FromSeconds(2)));
 
         Assert.Equal("Worker heartbeat frame or sequence is invalid.", error.Message);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Thermal_guard_stops_worker_at_reduce_threshold_when_work_cannot_be_adjusted()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var readings = 0;
+
+        var action = await session.MonitorThermalSafetyAsync(
+            () => new TemperatureReading(
+                Interlocked.Increment(ref readings) > 1 ? 70 : 65,
+                DateTimeOffset.UtcNow,
+                "test sensor"),
+            () => true,
+            new ThermalPolicy(),
+            TimeSpan.FromMilliseconds(25),
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(ThermalAction.ReduceWork, action);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Thermal_guard_stops_worker_when_sensor_reading_is_missing()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+
+        var action = await session.MonitorThermalSafetyAsync(
+            () => null,
+            () => true,
+            new ThermalPolicy(),
+            TimeSpan.FromMilliseconds(25),
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(ThermalAction.Stop, action);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Stopping_session_cancels_its_thermal_guard()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var thermalGuard = session.MonitorThermalSafetyAsync(
+            () => new TemperatureReading(65, DateTimeOffset.UtcNow, "test sensor"),
+            () => true,
+            new ThermalPolicy(),
+            TimeSpan.FromMilliseconds(100),
+            CancellationToken.None);
+        await Task.Delay(TimeSpan.FromMilliseconds(25));
+
+        session.Stop();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            thermalGuard.WaitAsync(TimeSpan.FromSeconds(1)));
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
     }
 

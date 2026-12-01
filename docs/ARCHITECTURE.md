@@ -324,8 +324,13 @@ Its tests start an idle process and verify termination within one second.
 resumes it only after the CPU cap and kill-on-close protections are active.
 `WindowsWorkerSession` launches the executable's `--worker-heartbeat` mode under
 the Job Object and stops it on heartbeat failure. The heartbeat is not a mining
-worker or job protocol. Thermal-action integration, a validated load sensor,
-and hashing-load validation remain unimplemented; this is not load approval.
+worker or job protocol. UI thermal-action wiring, a validated load sensor, and
+hashing-load validation remain unimplemented; this is not load approval.
+`MonitorThermalSafetyAsync` can guard a supervised session when given a
+temperature provider and consent state: any action other than `Continue`,
+including `ReduceWork`, stops the process because no safe load-adjustment IPC
+exists yet. It does not resume a stopped process and is not wired to the UI or
+the display-only sensor; hardware-load approval remains blocked.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

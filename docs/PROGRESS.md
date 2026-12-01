@@ -42,7 +42,7 @@ Last updated: 2026-12-01
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
-| Smart controller and WPF | Partial | Decision termica pura con reducir/pausar/reanudar tras enfriamiento/stop; aun sin integracion con el worker ni perfiles medidos |
+| Smart controller and WPF | Partial | La sesion supervisada ahora detiene el proceso ante reducir/pausar/stop; API aun sin conectar a la UI o sensor validado, sin ajuste de carga ni perfiles medidos |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni nonce search |
 | Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
@@ -299,3 +299,11 @@ su interfaz, antes de distribuir esta integracion:
   perdida de heartbeat y secuencia invalida. Suite Release: Core 282/282,
   Desktop 39/39. Esto valida IPC/supervision con un worker inerte, no hashing:
   no se conecta al controlador termico ni habilita carga.
+- 2026-12-01: `WindowsWorkerSession.MonitorThermalSafetyAsync` ahora aplica el
+  controlador termico durante una sesion: una lectura ausente/invalida,
+  consentimiento retirado, decision de reducir/pausar o cancelacion detienen
+  el proceso. Se detiene incluso en `ReduceWork` porque aun no existe un canal
+  seguro para ajustar carga; no hay reanudacion automatica. Pruebas Release
+  focalizadas: Desktop 6/6. El monitor no esta conectado a la UI ni autoriza
+  usar la lectura ACPI/HWiNFO actual para carga; sensor y validacion real siguen
+  pendientes. Sin hashing ni carga.
