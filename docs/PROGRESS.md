@@ -35,7 +35,7 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 211 tests de Core y 24 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 277 tests de Core y 24 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (verificado) implementados; lectura en el equipo, licencia de integracion para distribuir, sensor para carga y Job Object pendientes |

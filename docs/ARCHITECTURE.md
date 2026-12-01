@@ -305,6 +305,8 @@ Control provisional: dos workers y cap CPU 20%; reducir a 70 C, pausar a
 80 C, recuperar bajo 65 C durante 60 s solo en una pausa termica y con
 consentimiento de sesion aun vigente. Sensor >5 s, invalido o ausente causa
 stop; el cap CPU no garantiza temperatura/potencia.
+`SafetyGateEvaluator.CanStart` fails closed unless all six required gate IDs
+are present exactly once and every supplied gate passes.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

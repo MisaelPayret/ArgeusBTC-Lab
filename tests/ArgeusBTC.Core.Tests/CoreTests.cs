@@ -46,6 +46,16 @@ public class SafetyGateTests
         Assert.True(SafetyGateEvaluator.CanStart(SafetyGateEvaluator.Evaluate(AllPass())));
 
     [Fact]
+    public void Empty_or_incomplete_gate_sets_block_start()
+    {
+        var gates = SafetyGateEvaluator.Evaluate(AllPass());
+
+        Assert.False(SafetyGateEvaluator.CanStart([]));
+        Assert.False(SafetyGateEvaluator.CanStart([gates[0]]));
+        Assert.False(SafetyGateEvaluator.CanStart(gates.Append(gates[0])));
+    }
+
+    [Fact]
     public void Missing_sensor_is_unknown_and_blocks_start()
     {
         var s = AllPass() with { CpuTemperature = null };

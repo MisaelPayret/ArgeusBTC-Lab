@@ -39,6 +39,8 @@ public sealed record SafetySnapshot(
 
 public static class SafetyGateEvaluator
 {
+    private static readonly string[] RequiredGateIds = ["engine", "supervisor", "power", "sensor", "policy", "consent"];
+
     public static IReadOnlyList<GateCheck> Evaluate(SafetySnapshot s)
     {
         return
@@ -72,7 +74,22 @@ public static class SafetyGateEvaluator
         ];
     }
 
-    public static bool CanStart(IEnumerable<GateCheck> checks) => checks.All(c => c.Status == GateStatus.Pass);
+    public static bool CanStart(IEnumerable<GateCheck> checks)
+    {
+        ArgumentNullException.ThrowIfNull(checks);
+
+        var statuses = new Dictionary<string, GateStatus>(StringComparer.Ordinal);
+        foreach (var check in checks)
+        {
+            if (check is null || string.IsNullOrEmpty(check.Id) || !statuses.TryAdd(check.Id, check.Status) ||
+                check.Status != GateStatus.Pass)
+            {
+                return false;
+            }
+        }
+
+        return RequiredGateIds.All(statuses.ContainsKey);
+    }
 
     private static GateCheck EvaluateTemperature(SafetySnapshot s)
     {
