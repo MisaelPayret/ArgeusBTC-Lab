@@ -19,6 +19,8 @@ public enum BitcoinTransactionSerializationError
     OutputCountOutOfRange,
     ScriptTooLarge,
     TrailingBytes,
+    NotCoinbase,
+    CoinbaseScriptSizeOutOfRange,
 }
 
 public sealed record BitcoinTransactionSerializationResult(
@@ -33,6 +35,42 @@ public static class BitcoinTransactionSerialization
 {
     private const int AbsoluteMaxBytes = 4_000_000;
     private const int AbsoluteMaxEntries = 100_000;
+
+    /// <summary>
+    /// Checks non-witness framing, the coinbase outpoint and script length; does not validate consensus.
+    /// </summary>
+    public static BitcoinTransactionSerializationResult ValidateCoinbase(
+        ReadOnlySpan<byte> transaction,
+        BitcoinTransactionSerializationLimits? limits = null)
+    {
+        var result = Validate(transaction, limits);
+        if (!result.IsValid)
+        {
+            return result;
+        }
+        if (result.InputCount != 1)
+        {
+            return Failure(BitcoinTransactionSerializationError.NotCoinbase);
+        }
+
+        // A canonical count of one occupies one byte, so the first outpoint starts at offset 5.
+        foreach (var value in transaction.Slice(5, 32))
+        {
+            if (value != 0)
+            {
+                return Failure(BitcoinTransactionSerializationError.NotCoinbase);
+            }
+        }
+        if (BinaryPrimitives.ReadUInt32LittleEndian(transaction.Slice(37, 4)) != uint.MaxValue)
+        {
+            return Failure(BitcoinTransactionSerializationError.NotCoinbase);
+        }
+        if (transaction[41] is < 2 or > 100)
+        {
+            return Failure(BitcoinTransactionSerializationError.CoinbaseScriptSizeOutOfRange);
+        }
+        return result;
+    }
 
     /// <summary>
     /// Checks non-witness transaction framing and limits, not scripts, amounts or consensus validity.

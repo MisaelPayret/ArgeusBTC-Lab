@@ -165,8 +165,12 @@ CompactSize values, complete scripts, lock time and no trailing bytes.
 Defaults limit the transaction to 4,000,000 bytes, scripts to 10,000 bytes and
 each input/output count to 100,000; these are local resource policies, not a
 claim of consensus validity. Witness serialization is not accepted or stripped.
-The validator does not interpret scripts, amounts, previous outputs or coinbase
-rules and is not connected to job preparation. Compare
+The generic validator does not interpret scripts, amounts or previous outputs.
+`ValidateCoinbase` additionally requires exactly one input, a zero hash with
+index `0xffffffff`, and a 2-to-100-byte coinbase script, as checked by
+[Bitcoin Core](https://github.com/bitcoin/bitcoin/blob/master/src/consensus/tx_check.cpp).
+It does not check the block height, outputs, witness or all consensus rules.
+Neither validator is connected to job preparation. Compare
 [Bitcoin's transaction format](https://developer.bitcoin.org/reference/transactions.html#raw-transaction-format)
 and Bitcoin Core's [CompactSize reader](https://github.com/bitcoin/bitcoin/blob/master/src/serialize.h)
 for serialization details.

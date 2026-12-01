@@ -24,6 +24,65 @@ public class BitcoinTransactionSerializationTests
     }
 
     [Fact]
+    public void Validates_genesis_coinbase_identity_and_script_size()
+    {
+        var result = BitcoinTransactionSerialization.ValidateCoinbase(Convert.FromHexString(GenesisCoinbase));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Coinbase_requires_exactly_one_null_outpoint()
+    {
+        var genesis = Convert.FromHexString(GenesisCoinbase);
+        var changedHash = genesis.ToArray();
+        changedHash[5] = 1;
+        var changedIndex = genesis.ToArray();
+        changedIndex[37] = 0;
+        var input = new string('0', 64) + "ffffffff02abcdffffffff";
+        var output = new string('0', 16) + "00";
+        var twoInputs = Convert.FromHexString("0100000002" + input + input + "01" + output + "00000000");
+
+        Assert.Equal(BitcoinTransactionSerializationError.NotCoinbase,
+            BitcoinTransactionSerialization.ValidateCoinbase(changedHash).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.NotCoinbase,
+            BitcoinTransactionSerialization.ValidateCoinbase(changedIndex).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.NotCoinbase,
+            BitcoinTransactionSerialization.ValidateCoinbase(twoInputs).Error);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(100, true)]
+    [InlineData(101, false)]
+    public void Coinbase_script_size_must_be_between_two_and_one_hundred_bytes(int length, bool valid)
+    {
+        var hex = "0100000001" + new string('0', 64) + "ffffffff" + length.ToString("x2") +
+            new string('0', length * 2) + "ffffffff01" + new string('0', 16) + "0000000000";
+        var result = BitcoinTransactionSerialization.ValidateCoinbase(Convert.FromHexString(hex));
+
+        Assert.Equal(valid, result.IsValid);
+        Assert.Equal(valid ? BitcoinTransactionSerializationError.None :
+            BitcoinTransactionSerializationError.CoinbaseScriptSizeOutOfRange, result.Error);
+    }
+
+    [Fact]
+    public void Coinbase_rejects_long_compactsize_script_and_propagates_framing_errors()
+    {
+        var prefix = "0100000001" + new string('0', 64) + "fffffffffdfd00";
+        var suffix = "ffffffff01" + new string('0', 16) + "0000000000";
+        var transaction = Convert.FromHexString(prefix + new string('0', 506) + suffix);
+
+        Assert.True(BitcoinTransactionSerialization.Validate(transaction).IsValid);
+        Assert.Equal(BitcoinTransactionSerializationError.CoinbaseScriptSizeOutOfRange,
+            BitcoinTransactionSerialization.ValidateCoinbase(transaction).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.Truncated,
+            BitcoinTransactionSerialization.ValidateCoinbase(transaction.AsSpan(0, 3)).Error);
+    }
+
+    [Fact]
     public void Rejects_every_truncated_prefix_of_genesis_transaction()
     {
         var transaction = Convert.FromHexString(GenesisCoinbase);

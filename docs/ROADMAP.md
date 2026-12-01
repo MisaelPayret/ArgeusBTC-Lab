@@ -70,7 +70,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   and preserving subscriptions and extranonce values.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
-- [ ] Parse remaining negotiated messages; validate coinbase semantics and
+- [x] Check the coinbase null outpoint and script length offline.
+- [ ] Parse remaining negotiated messages; check remaining coinbase rules and
   integrate transaction checks into job preparation.
 - [ ] Integrate framing with a timed, validated TLS connection.
 - [x] Enforce a decoded target against an explicit proof-of-work limit.
@@ -136,4 +137,7 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - 2026-12-01: validador offline estructural de transacciones sin witness,
   longitudes CompactSize canonicas y limites de bytes, entradas, salidas y
   scripts. No valida consenso ni caracteristicas de coinbase.
+- 2026-12-01: controles adicionales offline para coinbase: una entrada con
+  outpoint nulo y script de 2 a 100 bytes. Validacion contextual, importes,
+  testigo e integracion al job siguen pendientes.
 

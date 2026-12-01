@@ -35,14 +35,14 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 174 tests de Core y 24 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 182 tests de Core y 24 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (verificado) implementados; lectura en el equipo, licencia de integracion para distribuir, sensor para carga y Job Object pendientes |
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
 | Smart controller and WPF | Not started | Perfiles, latencias y limites no implementados |
-| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, snapshots y validacion estructural offline de transacciones sin witness; sin validacion de consenso, integracion al job, contexto de dificultad ni nonce search |
+| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, snapshots, estructura sin witness y controles basicos de coinbase offline; sin validacion integral de consenso, integracion al job, contexto de dificultad ni nonce search |
 | Stratum V1 | Partial | Framing, notificaciones, respuesta de suscripcion y conversion exacta de dificultad offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
 | Notebook sustained validation | Not started | Ninguna medicion de carga/energia/temperatura |
@@ -63,8 +63,8 @@ Last updated: 2026-12-01
 
 ## Next actions
 
-1. Parsear los mensajes negociados restantes, validar semantica de coinbase e
-   integrar el chequeo estructural de transacciones al job; validar expected
+1. Parsear los mensajes negociados restantes, comprobar reglas pendientes de
+   coinbase e integrar los chequeos de transacciones al job; validar expected
    `nBits` desde contexto de cadena. La convencion de dificultad se comprobara
    con el pool elegido antes de conectar.
 2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y
@@ -225,3 +225,6 @@ su interfaz, antes de distribuir esta integracion:
   sus 204 prefijos truncados. No verifica consenso, scripts, montos ni
   propiedades de coinbase, y aun no se integra al job. Suite Release:
   Core 174/174 y Desktop 24/24; build sin advertencias.
+- 2026-12-01: comprobacion offline de outpoint nulo y script coinbase entre
+  2 y 100 bytes. No comprueba altura, valores, reglas de consenso completas ni
+  witness. Release: Core 182/182, Desktop 24/24 y build sin advertencias.
