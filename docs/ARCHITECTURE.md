@@ -157,6 +157,12 @@ response; a pool error is a separate outcome with its numeric code only, and
 the caller must associate the ID with its request before assigning meaning.
 This parser does not imply accepted shares or payments.
 
+`Core.Pool.StratumShowMessageParser` accepts a bounded
+`client.show_message` notification and returns its single string parameter as
+plain data. It limits JSON bytes, depth, and text length, rejects malformed or
+unexpected fields and invalid string encoding, and neither renders nor
+executes server-provided content. It is not connected to the UI or a socket.
+
 `Core.Pool.StratumCoinbaseBuilder` inserts the negotiated extranonce1 and an
 extranonce2 of exactly the announced byte length between the parsed notify's
 prefix and suffix. It checks hex inputs and total size before decoding, then
@@ -215,8 +221,9 @@ with bounded `Backoff` transitions for recoverable transport errors.
 - Parse newline-delimited UTF-8 JSON with a maximum line size and nesting/
   message limits; reject malformed or unexpected fields explicitly.
 - Current offline slice: newline framing plus `mining.notify`,
-  `mining.set_extranonce`, and `mining.set_difficulty` parsing are bounded.
-  Socket integration/timeouts and other message methods remain unimplemented.
+  `mining.set_extranonce`, `mining.set_difficulty`, `client.show_message`,
+  subscribe responses, and boolean responses are bounded. Socket
+  integration/timeouts and other message methods remain unimplemented.
 - Never place credentials or full secret-bearing messages in logs.
 - Require TLS for supported endpoints; validate certificates with platform
   trust by default. Plain TCP must be an explicit, clearly warned opt-in if

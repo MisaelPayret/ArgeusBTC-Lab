@@ -68,6 +68,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   explicit caller-supplied difficulty-one reference.
 - [x] Parse bounded `mining.subscribe` responses offline, matching request ID
   and preserving subscriptions and extranonce values.
+- [x] Parse bounded `client.show_message` text notifications offline without
+  rendering or executing server-provided content.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
 - [x] Check the coinbase null outpoint and script length offline.

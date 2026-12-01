@@ -233,3 +233,8 @@ su interfaz, antes de distribuir esta integracion:
   focalizadas. Parser de respuestas booleanas Stratum valida IDs/result/error
   y no guarda texto remoto; 16 pruebas focalizadas. Release: Core 211/211,
   Desktop 24/24 y build sin advertencias. Ninguna conexion o mineria.
+- 2026-12-01: parser offline de `client.show_message` conserva unicamente el
+  parametro como texto acotado; rechaza formato, metodo, propiedades y encoding
+  invalidos. No interpreta, renderiza ni ejecuta contenido remoto y no esta
+  conectado a UI/socket. Pruebas focalizadas: 11/11; suite Release: Core
+  222/222, Desktop 24/24 y build sin advertencias. Sin conexion ni mineria.
