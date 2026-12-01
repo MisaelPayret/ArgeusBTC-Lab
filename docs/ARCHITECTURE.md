@@ -317,11 +317,11 @@ session-scoped and latches `Stop`; it is not yet connected to a worker or proof
 of hardware protection.
 `WindowsJobObjectSupervisor` configures a one-process Windows Job Object with
 a hard CPU cap and kill-on-close; `Stop` terminates all assigned processes.
-Its tests assign an idle process and verify termination within one second.
-Assignment currently happens after process creation, so a future worker must
-remain inert until assignment, or be created suspended and assigned before
-resume. Heartbeat monitoring, worker IPC, thermal-action integration, and
-validation under hashing load remain unimplemented; this is not load approval.
+Its tests start an idle process and verify termination within one second.
+`StartInJob` creates a process suspended, assigns it to the Job Object, and
+resumes it only after the CPU cap and kill-on-close protections are active.
+Heartbeat monitoring, worker IPC, thermal-action integration, and validation
+under hashing load remain unimplemented; this is not load approval.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

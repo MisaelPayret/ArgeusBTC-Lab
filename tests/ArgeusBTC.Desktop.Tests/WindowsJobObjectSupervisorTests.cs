@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 
@@ -17,8 +18,8 @@ public class WindowsJobObjectSupervisorTests
     public void Stop_terminates_an_assigned_process_within_one_second()
     {
         using var job = new Services.WindowsJobObjectSupervisor(20);
-        using var process = StartIdleProcess();
-        job.Assign(process);
+        using var process = job.StartInJob(IdleProcessExecutable, IdleProcessArguments);
+        Assert.False(process.HasExited);
 
         job.Stop();
 
@@ -29,32 +30,40 @@ public class WindowsJobObjectSupervisorTests
     public void Disposing_the_job_terminates_its_assigned_process()
     {
         var job = new Services.WindowsJobObjectSupervisor(20);
-        using var process = StartIdleProcess();
-        job.Assign(process);
+        using var process = job.StartInJob(IdleProcessExecutable, IdleProcessArguments);
+        Assert.False(process.HasExited);
 
         job.Dispose();
 
         Assert.True(process.WaitForExit(1000));
     }
 
-    private static Process StartIdleProcess()
+    [Fact]
+    public void Start_suspended_rejects_nonexistent_executable_without_leaking_a_process()
     {
-        var executable = Path.Combine(
+        using var job = new Services.WindowsJobObjectSupervisor(20);
+
+        Assert.Throws<Win32Exception>(() => job.StartInJob(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "missing-worker.exe"),
+            []));
+    }
+
+    [Fact]
+    public void Stopped_job_rejects_later_worker_start()
+    {
+        using var job = new Services.WindowsJobObjectSupervisor(20);
+        job.Stop();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            job.StartInJob(IdleProcessExecutable, IdleProcessArguments));
+    }
+
+    private static string IdleProcessExecutable => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell",
             "v1.0",
             "powershell.exe");
-        var startInfo = new ProcessStartInfo(executable)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        startInfo.ArgumentList.Add("-NoLogo");
-        startInfo.ArgumentList.Add("-NoProfile");
-        startInfo.ArgumentList.Add("-NonInteractive");
-        startInfo.ArgumentList.Add("-Command");
-        startInfo.ArgumentList.Add("Start-Sleep -Seconds 30");
 
-        return Process.Start(startInfo) ?? throw new InvalidOperationException("Failed to start the idle test process.");
-    }
+    private static string[] IdleProcessArguments =>
+        ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"];
 }

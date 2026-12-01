@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace ArgeusBTC.Desktop.Services;
@@ -13,6 +15,8 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
     private const uint CpuRateControlHardCap = 0x00000004;
     private const int JobObjectExtendedLimitInformationClass = 9;
     private const int JobObjectCpuRateControlInformationClass = 15;
+    private const uint CreateSuspended = 0x00000004;
+    private const uint CreateNoWindow = 0x08000000;
     private const uint TerminationExitCode = 1;
 
     private readonly SafeJobObjectHandle _job;
@@ -60,9 +64,24 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         }
     }
 
-    public void Assign(Process process)
+    public Process StartInJob(
+        string executablePath,
+        IReadOnlyList<string> arguments,
+        string? workingDirectory = null)
     {
-        ArgumentNullException.ThrowIfNull(process);
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (!Path.IsPathFullyQualified(executablePath))
+        {
+            throw new ArgumentException("The worker executable path must be absolute.", nameof(executablePath));
+        }
+        if (workingDirectory is not null && !Path.IsPathFullyQualified(workingDirectory))
+        {
+            throw new ArgumentException("The worker working directory must be absolute.", nameof(workingDirectory));
+        }
+
+        var commandLine = BuildCommandLine(executablePath, arguments);
+        var mutableCommandLine = new StringBuilder(commandLine);
         lock (_sync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -71,9 +90,55 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
                 throw new InvalidOperationException("The job has already been stopped.");
             }
 
-            if (!NativeMethods.AssignProcessToJobObject(_job, process.SafeHandle))
+            var startupInfo = new StartupInfo
+            {
+                Size = (uint)Marshal.SizeOf<StartupInfo>(),
+            };
+            if (!NativeMethods.CreateProcess(
+                    executablePath,
+                    mutableCommandLine,
+                    IntPtr.Zero,
+                    IntPtr.Zero,
+                    false,
+                    CreateSuspended | CreateNoWindow,
+                    IntPtr.Zero,
+                    workingDirectory,
+                    ref startupInfo,
+                    out var processInformation))
             {
                 throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            using var processHandle = new SafeProcessHandle(processInformation.Process, true);
+            using var threadHandle = new SafeThreadHandle(processInformation.Thread, true);
+            if (!NativeMethods.AssignProcessToJobObject(_job, processHandle))
+            {
+                var error = Marshal.GetLastWin32Error();
+                NativeMethods.TerminateProcess(processHandle, TerminationExitCode);
+                throw new Win32Exception(error);
+            }
+
+            var previousSuspendCount = NativeMethods.ResumeThread(threadHandle);
+            if (previousSuspendCount != 1)
+            {
+                var error = previousSuspendCount == uint.MaxValue ? Marshal.GetLastWin32Error() : 0;
+                NativeMethods.TerminateProcess(processHandle, TerminationExitCode);
+                if (error != 0)
+                {
+                    throw new Win32Exception(error);
+                }
+
+                throw new InvalidOperationException("Worker process did not have the expected suspended state.");
+            }
+
+            try
+            {
+                return Process.GetProcessById((int)processInformation.ProcessId);
+            }
+            catch
+            {
+                NativeMethods.TerminateProcess(processHandle, TerminationExitCode);
+                throw;
             }
         }
     }
@@ -135,6 +200,63 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         }
     }
 
+    private static string BuildCommandLine(string executablePath, IReadOnlyList<string> arguments)
+    {
+        var commandLine = new StringBuilder();
+        AppendQuotedArgument(commandLine, executablePath);
+        foreach (var argument in arguments)
+        {
+            if (argument is null)
+            {
+                throw new ArgumentException("Worker arguments cannot contain null values.", nameof(arguments));
+            }
+
+            commandLine.Append(' ');
+            AppendQuotedArgument(commandLine, argument);
+            if (commandLine.Length >= 32_767)
+            {
+                throw new ArgumentException("Worker command line exceeds the Windows limit.", nameof(arguments));
+            }
+        }
+
+        if (commandLine.Length >= 32_767)
+        {
+            throw new ArgumentException("Worker command line exceeds the Windows limit.", nameof(arguments));
+        }
+
+        return commandLine.ToString();
+    }
+
+    private static void AppendQuotedArgument(StringBuilder commandLine, string argument)
+    {
+        commandLine.Append('"');
+        var backslashes = 0;
+        foreach (var character in argument)
+        {
+            if (character == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                commandLine.Append('\\', checked(backslashes * 2 + 1));
+                commandLine.Append('"');
+            }
+            else
+            {
+                commandLine.Append('\\', backslashes);
+                commandLine.Append(character);
+            }
+
+            backslashes = 0;
+        }
+
+        commandLine.Append('\\', checked(backslashes * 2));
+        commandLine.Append('"');
+    }
+
     private sealed class SafeJobObjectHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
         private SafeJobObjectHandle() : base(true)
@@ -142,6 +264,45 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         }
 
         protected override bool ReleaseHandle() => NativeMethods.CloseHandle(handle);
+    }
+
+    private sealed class SafeThreadHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        public SafeThreadHandle(IntPtr handle, bool ownsHandle) : base(ownsHandle) => SetHandle(handle);
+
+        protected override bool ReleaseHandle() => NativeMethods.CloseHandle(handle);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfo
+    {
+        public uint Size;
+        public IntPtr Reserved;
+        public IntPtr Desktop;
+        public IntPtr Title;
+        public uint X;
+        public uint Y;
+        public uint XSize;
+        public uint YSize;
+        public uint XCountChars;
+        public uint YCountChars;
+        public uint FillAttribute;
+        public uint Flags;
+        public ushort ShowWindow;
+        public ushort Reserved2;
+        public IntPtr Reserved2Pointer;
+        public IntPtr StandardInput;
+        public IntPtr StandardOutput;
+        public IntPtr StandardError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation
+    {
+        public IntPtr Process;
+        public IntPtr Thread;
+        public uint ProcessId;
+        public uint ThreadId;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -194,6 +355,21 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         internal static extern SafeJobObjectHandle CreateJobObject(IntPtr jobAttributes, string? name);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "CreateProcessW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool CreateProcess(
+            string applicationName,
+            StringBuilder commandLine,
+            IntPtr processAttributes,
+            IntPtr threadAttributes,
+            [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+            uint creationFlags,
+            IntPtr environment,
+            string? currentDirectory,
+            ref StartupInfo startupInfo,
+            out ProcessInformation processInformation);
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetInformationJobObject(
@@ -214,12 +390,21 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool TerminateJobObject(SafeJobObjectHandle job, uint exitCode);
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", SetLastError = true)]
+        internal static extern uint ResumeThread(SafeThreadHandle thread);
+
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool AssignProcessToJobObject(SafeJobObjectHandle job, SafeProcessHandle process);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool TerminateJobObject(SafeJobObjectHandle job, uint exitCode);
+        internal static extern bool TerminateProcess(SafeProcessHandle process, uint exitCode);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("kernel32.dll", SetLastError = true)]

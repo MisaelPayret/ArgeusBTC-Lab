@@ -35,10 +35,10 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 28 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 30 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
-| CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (consulta) y Job Object con cap duro/kill-on-close probados en proceso inactivo; sensor validado para carga, heartbeat e integracion del worker pendientes |
+| CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (consulta) y Job Object con cap duro/kill-on-close; lanzamiento suspendido, asignacion previa al resume y parada probados en proceso inactivo; sensor validado, heartbeat e integracion del worker de mineria pendientes |
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
 | Smart controller and WPF | Partial | Decision termica pura con reducir/pausar/reanudar tras enfriamiento/stop; aun sin worker que la aplique ni perfiles medidos |
@@ -280,8 +280,15 @@ su interfaz, antes de distribuir esta integracion:
   No se inicio carga ni mineria.
 - 2026-12-01: supervisor Windows con Job Object de un proceso, cap duro CPU
   configurable y terminacion al cerrar o llamar Stop. Pruebas con un proceso
-  inactivo verifican stop <=1 s y kill-on-close. Como se asigna tras crear el
-  proceso, el worker futuro debera permanecer inerte hasta quedar asignado o
-  iniciarse suspendido. Heartbeat, IPC, integracion termica y validacion bajo
-  hashing siguen pendientes. Release: Core 282/282, Desktop 28/28.
-  Sin busqueda de nonces ni carga.
+  inactivo verifican stop <=1 s y kill-on-close. La primera version aceptaba
+  un proceso ya iniciado; el siguiente incremento la reemplazo por lanzamiento
+  suspendido y asignacion previa a reanudar. Heartbeat, IPC, integracion termica
+  y validacion bajo hashing siguen pendientes. Release: Core 282/282,
+  Desktop 28/28. Sin busqueda de nonces ni carga.
+- 2026-12-01: `StartInJob` crea el proceso con `CREATE_SUSPENDED`, lo
+  asigna al Job Object con cap CPU y kill-on-close, y lo reanuda solo despues
+  de que la proteccion quedo activa. Argumentos se escapan para la linea de
+  comandos Windows y el limite de longitud se valida. Pruebas con PowerShell
+  inerte verifican arranque, parada, cierre e inexistencia del ejecutable.
+  Release: Core 282/282, Desktop 30/30. Heartbeat/IPC y worker de mineria
+  siguen pendientes; no se ejecuto hashing ni carga.
