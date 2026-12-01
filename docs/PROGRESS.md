@@ -238,3 +238,9 @@ su interfaz, antes de distribuir esta integracion:
   invalidos. No interpreta, renderiza ni ejecuta contenido remoto y no esta
   conectado a UI/socket. Pruebas focalizadas: 11/11; suite Release: Core
   222/222, Desktop 24/24 y build sin advertencias. Sin conexion ni mineria.
+- 2026-12-01: parser offline de `mining.set_version_mask` valida el envelope y
+  el `TMask` de 8 digitos hex de BIP 310 (Draft, Informational), y devuelve el
+  valor uint32. No comprueba negociacion `version-rolling`, cambia estado ni
+  aplica la mascara a jobs; BIP 310 exige negociacion exitosa y efecto
+  inmediato, pendientes de integrar. Pruebas focalizadas: 14/14; suite Release:
+  Core 236/236, Desktop 24/24 y build sin advertencias. Sin conexion ni mineria.

@@ -163,6 +163,14 @@ plain data. It limits JSON bytes, depth, and text length, rejects malformed or
 unexpected fields and invalid string encoding, and neither renders nor
 executes server-provided content. It is not connected to the UI or a socket.
 
+`Core.Pool.StratumSetVersionMaskParser` parses the `mining.set_version_mask`
+notification's eight-hex-digit `TMask` into an unsigned 32-bit value, following
+[BIP 310](https://bips.dev/310/) (Draft, Informational). BIP 310 permits this
+notification only after successful version-rolling negotiation and says its
+mask applies immediately. This parser validates message shape only; it does
+not track negotiation state, update an active mask, or change submitted header
+versions.
+
 `Core.Pool.StratumCoinbaseBuilder` inserts the negotiated extranonce1 and an
 extranonce2 of exactly the announced byte length between the parsed notify's
 prefix and suffix. It checks hex inputs and total size before decoding, then
@@ -222,8 +230,9 @@ with bounded `Backoff` transitions for recoverable transport errors.
   message limits; reject malformed or unexpected fields explicitly.
 - Current offline slice: newline framing plus `mining.notify`,
   `mining.set_extranonce`, `mining.set_difficulty`, `client.show_message`,
-  subscribe responses, and boolean responses are bounded. Socket
-  integration/timeouts and other message methods remain unimplemented.
+  `mining.set_version_mask`, subscribe responses, and boolean responses are
+  bounded. Socket integration/timeouts, version-rolling negotiation/state, and
+  other message methods remain unimplemented.
 - Never place credentials or full secret-bearing messages in logs.
 - Require TLS for supported endpoints; validate certificates with platform
   trust by default. Plain TCP must be an explicit, clearly warned opt-in if

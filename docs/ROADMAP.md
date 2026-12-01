@@ -70,6 +70,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   and preserving subscriptions and extranonce values.
 - [x] Parse bounded `client.show_message` text notifications offline without
   rendering or executing server-provided content.
+- [x] Parse bounded `mining.set_version_mask` notifications offline, validating
+  the BIP 310 32-bit hexadecimal mask.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
 - [x] Check the coinbase null outpoint and script length offline.
