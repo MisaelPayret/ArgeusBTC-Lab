@@ -38,8 +38,10 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   y cursor reanudable; CTest comprueba candidato Genesis y limites.
 - [x] Implementar Job Object y heartbeat local `CurrentUserOnly` para un worker
   inerte; probar perdida/timeout y parada.
-- [ ] Definir el protocolo acotado de jobs/resultados entre worker y core;
-  nonce search aun no esta conectado al proceso supervisado.
+- [x] Definir el contrato nativo acotado job/resultado: generacion, header,
+  rango, target, lote maximo, cursor, cancelacion y candidato verificable.
+- [ ] Definir un framing IPC versionado y acotado, y conectar ese contrato al
+  proceso supervisado; el worker sigue siendo inerte.
 
 ## Milestone 3 — Offline benchmark
 
@@ -165,6 +167,11 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   sincrona no puede cancelarse, pero el guard no inicia sondeos adicionales.
   Son pruebas del adaptador, no una prueba real de transicion de energia. Sin
   integracion UI, hashing ni benchmark.
+- 2026-12-01: contrato nativo `NonceWorkerJob`/`NonceWorkerResult` vincula un
+  ID de generacion, header, rango half-open, target y lote maximo 4096. El
+  validador rechaza generaciones/rangos/cursors inconsistentes y rehashes el
+  candidato antes de aceptar su digest/target. No hay encoding IPC ni
+  conexion con el worker; no ejecutar benchmark.
 
 - 2026-11-29: ruta Android sustituida por Windows. Las tareas anteriores de
   APK/NDK no se completaron: quedan fuera del alcance elegido, no hechas.

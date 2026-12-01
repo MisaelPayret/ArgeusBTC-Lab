@@ -14,6 +14,16 @@ void writeLittleEndian32(std::uint32_t value, std::uint8_t* bytes)
     bytes[3] = static_cast<std::uint8_t>(value >> 24);
 }
 
+bool isValidNonceWorkerJob(const NonceWorkerJob& job)
+{
+    return job.generationId != 0 &&
+           static_cast<std::uint64_t>(job.nonceRange.firstInclusive) < job.nonceRange.endExclusive &&
+           job.nonceRange.endExclusive <= NonceSpaceSize &&
+           job.maxHashes > 0 &&
+           job.maxHashes <= MaxNonceSearchBatchSize &&
+           !std::all_of(job.target.begin(), job.target.end(), [](std::uint8_t byte) { return byte == 0; });
+}
+
 } // namespace
 
 SerializedHeader serializeHeader(const BlockHeader& header)
@@ -150,6 +160,103 @@ NonceSearchResult searchNonceRange(
 
     result.rangeExhausted = result.nextNonce == range.endExclusive;
     return result;
+}
+
+NonceWorkerResult executeNonceWorkerJob(
+    const NonceWorkerJob& job,
+    const std::atomic_bool& cancellation)
+{
+    if (!isValidNonceWorkerJob(job))
+    {
+        throw std::invalid_argument("Nonce worker job is invalid or exceeds configured bounds");
+    }
+
+    return {
+        job.generationId,
+        job.nonceRange,
+        searchNonceRange(job.header, job.nonceRange, job.target, job.maxHashes, cancellation),
+    };
+}
+
+NonceWorkerResultError validateNonceWorkerResult(
+    const NonceWorkerJob& job,
+    const NonceWorkerResult& result)
+{
+    if (!isValidNonceWorkerJob(job))
+    {
+        return NonceWorkerResultError::InvalidJob;
+    }
+
+    if (result.generationId != job.generationId)
+    {
+        return NonceWorkerResultError::GenerationMismatch;
+    }
+
+    if (result.assignedRange.firstInclusive != job.nonceRange.firstInclusive ||
+        result.assignedRange.endExclusive != job.nonceRange.endExclusive)
+    {
+        return NonceWorkerResultError::RangeMismatch;
+    }
+
+    const auto first = static_cast<std::uint64_t>(job.nonceRange.firstInclusive);
+    const auto rangeLength = job.nonceRange.endExclusive - first;
+    const auto batchEnd = std::min(job.nonceRange.endExclusive, first + job.maxHashes);
+    if (result.search.hashesComputed > job.maxHashes ||
+        result.search.hashesComputed > rangeLength)
+    {
+        return NonceWorkerResultError::InvalidHashCount;
+    }
+
+    if (result.search.nextNonce < first ||
+        result.search.nextNonce > batchEnd ||
+        result.search.nextNonce - first != result.search.hashesComputed)
+    {
+        return NonceWorkerResultError::InvalidCursor;
+    }
+
+    if (result.search.rangeExhausted !=
+        (result.search.nextNonce == job.nonceRange.endExclusive))
+    {
+        return NonceWorkerResultError::ExhaustionMismatch;
+    }
+
+    if (result.search.cancelled &&
+        (result.search.candidate || result.search.nextNonce == batchEnd))
+    {
+        return NonceWorkerResultError::InvalidCancellation;
+    }
+
+    if (!result.search.candidate &&
+        !result.search.cancelled &&
+        result.search.nextNonce != batchEnd)
+    {
+        return NonceWorkerResultError::IncompleteBatch;
+    }
+
+    if (result.search.candidate)
+    {
+        const auto& candidate = *result.search.candidate;
+        if (result.search.hashesComputed == 0 ||
+            candidate.nonce < job.nonceRange.firstInclusive ||
+            static_cast<std::uint64_t>(candidate.nonce) + 1 != result.search.nextNonce)
+        {
+            return NonceWorkerResultError::CandidatePositionMismatch;
+        }
+
+        auto candidateHeader = job.header;
+        candidateHeader.nonce = candidate.nonce;
+        if (hashHeader(candidateHeader) != candidate.hash)
+        {
+            return NonceWorkerResultError::CandidateHashMismatch;
+        }
+
+        if (!meetsTarget(candidate.hash, job.target))
+        {
+            return NonceWorkerResultError::CandidateDoesNotMeetTarget;
+        }
+    }
+
+    return NonceWorkerResultError::None;
 }
 
 CompactTargetResult decodeCompactTarget(std::uint32_t compact) noexcept

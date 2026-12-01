@@ -88,6 +88,42 @@ struct NonceSearchResult {
 
 inline constexpr std::uint64_t MaxNonceSearchBatchSize = 4096;
 
+struct NonceWorkerJob {
+    std::uint64_t generationId{};
+    BlockHeader header{};
+    NonceRange nonceRange{};
+    Target256 target{};
+    std::uint64_t maxHashes{};
+};
+
+struct NonceWorkerResult {
+    std::uint64_t generationId{};
+    NonceRange assignedRange{};
+    NonceSearchResult search{};
+};
+
+enum class NonceWorkerResultError {
+    None,
+    InvalidJob,
+    GenerationMismatch,
+    RangeMismatch,
+    InvalidHashCount,
+    InvalidCursor,
+    ExhaustionMismatch,
+    InvalidCancellation,
+    IncompleteBatch,
+    CandidatePositionMismatch,
+    CandidateHashMismatch,
+    CandidateDoesNotMeetTarget,
+};
+
+[[nodiscard]] NonceWorkerResult executeNonceWorkerJob(
+    const NonceWorkerJob& job,
+    const std::atomic_bool& cancellation);
+[[nodiscard]] NonceWorkerResultError validateNonceWorkerResult(
+    const NonceWorkerJob& job,
+    const NonceWorkerResult& result);
+
 struct StratumJobTemplate {
     std::string jobId;
     std::uint32_t version{};

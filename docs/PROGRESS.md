@@ -41,7 +41,7 @@ Last updated: 2026-12-01
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close, heartbeat y guard AC fail-closed con timeout probado; guard AC/termico aun no conectado a UI, worker de hashing y sensor validado pendientes |
-| SHA-256d native core | Bounded search implemented | SHA-256d C++17 escalar y busqueda cancelable en lotes de hasta 4096 nonces; CMake + CTest pasan. Sin benchmark ni integracion con worker |
+| SHA-256d native core | Bounded job contract | SHA-256d C++17, busqueda cancelable hasta 4096 nonces y contrato job/resultado con generation ID y verificacion de candidato; aun sin framing IPC, worker conectado ni benchmark |
 | Offline benchmark | Not started | Bloqueado hasta integrar worker-core y validar sensor/controlador termico |
 | Smart controller and WPF | Partial | La sesion supervisada ahora detiene el proceso ante reducir/pausar/stop; API aun sin conectar a la UI o sensor validado, sin ajuste de carga ni perfiles medidos |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, busqueda nonce, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni protocolo de jobs |
@@ -65,9 +65,9 @@ Last updated: 2026-12-01
 
 ## Next actions
 
-1. Cerrar el contrato de worker-core: job/header inmutable, rangos no
-   solapados, lotes limitados, cancelacion y candidatos verificables. El worker
-   actual solo emite heartbeat.
+1. Definir framing IPC versionado/acotado y conectar el contrato nativo al
+   worker supervisado. El worker actual solo emite heartbeat; no enviar trabajos
+   hasta cerrar los gates de sensor y controlador.
 2. Validar un sensor de CPU apto para seguridad y conectar sensor, AC,
    consentimiento y parada termica a la UI. La lectura actual es informativa;
    no autoriza carga.
@@ -341,3 +341,8 @@ su interfaz, antes de distribuir esta integracion:
   pero no se inician lecturas adicionales. No conectado a UI ni combinado con
   un sensor termico validado; pruebas Release: Desktop 62/62, Core 282/282 y
   CTest 1/1. Sin mineria ni carga.
+- 2026-12-01: contrato C++ nativo de job/result para el core: generation ID no
+  nulo, header snapshot, rango nonce, target y maximo 4096 hashes. El resultado
+  conserva identidad/cursor/cancelacion y el validador comprueba limites y
+  vuelve a calcular cualquier candidato. Pruebas Release CTest 1/1. No es
+  framing IPC; el worker supervisado sigue inerte, sin benchmark ni carga.

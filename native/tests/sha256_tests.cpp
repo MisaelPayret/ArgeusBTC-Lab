@@ -23,6 +23,8 @@ using argeus::bitcoin::NetworkTargetError;
 using argeus::bitcoin::NonceRange;
 using argeus::bitcoin::NonceRangeAllocator;
 using argeus::bitcoin::MaxNonceSearchBatchSize;
+using argeus::bitcoin::NonceWorkerJob;
+using argeus::bitcoin::NonceWorkerResultError;
 using argeus::bitcoin::StratumJobTemplate;
 using argeus::bitcoin::Target256;
 
@@ -635,6 +637,144 @@ void testNonceSearchHonorsCancellationAndRejectsInvalidInputs()
     expectTrue("nonce search rejects zero target", rejects(NonceRange{0, 1}, 1, Target256{}));
 }
 
+void testNonceWorkerJobContractBindsAndVerifiesResults()
+{
+    BlockHeader header{
+        1,
+        {},
+        digestFromHex("3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"),
+        1231006505,
+        0x1d00ffff,
+        0,
+    };
+    header.nonce = 2083236893;
+    const auto expectedHash = argeus::bitcoin::hashHeader(header);
+    NonceWorkerJob job{
+        42,
+        header,
+        NonceRange{2083236893, 2083236894},
+        targetFromDigest(expectedHash),
+        1,
+    };
+    std::atomic_bool cancellation{false};
+
+    const auto result = argeus::bitcoin::executeNonceWorkerJob(job, cancellation);
+    expectTrue("worker result preserves the job generation and assigned range",
+               result.generationId == job.generationId &&
+               result.assignedRange.firstInclusive == job.nonceRange.firstInclusive &&
+               result.assignedRange.endExclusive == job.nonceRange.endExclusive);
+    expectTrue("worker result carries a verifiable candidate",
+               result.search.candidate && result.search.candidate->nonce == 2083236893 &&
+               result.search.candidate->hash == expectedHash &&
+               argeus::bitcoin::validateNonceWorkerResult(job, result) ==
+                   NonceWorkerResultError::None);
+
+    auto wrongGeneration = result;
+    ++wrongGeneration.generationId;
+    expectTrue("worker result for a stale generation is rejected",
+               argeus::bitcoin::validateNonceWorkerResult(job, wrongGeneration) ==
+                   NonceWorkerResultError::GenerationMismatch);
+
+    auto wrongRange = result;
+    ++wrongRange.assignedRange.endExclusive;
+    expectTrue("worker result for a different nonce range is rejected",
+               argeus::bitcoin::validateNonceWorkerResult(job, wrongRange) ==
+                   NonceWorkerResultError::RangeMismatch);
+
+    auto forgedCandidate = result;
+    forgedCandidate.search.candidate->hash[0] ^= 0x01;
+    expectTrue("worker result with a forged candidate digest is rejected",
+               argeus::bitcoin::validateNonceWorkerResult(job, forgedCandidate) ==
+                   NonceWorkerResultError::CandidateHashMismatch);
+
+    auto candidateOutsideTarget = job;
+    decrementTarget(candidateOutsideTarget.target);
+    expectTrue("worker result candidate must meet the assigned target",
+               argeus::bitcoin::validateNonceWorkerResult(job, result) ==
+                   NonceWorkerResultError::None &&
+               argeus::bitcoin::validateNonceWorkerResult(candidateOutsideTarget, result) ==
+                   NonceWorkerResultError::CandidateDoesNotMeetTarget);
+
+    auto wrongCandidatePosition = result;
+    --wrongCandidatePosition.search.candidate->nonce;
+    expectTrue("worker result candidate must match its reported cursor",
+               argeus::bitcoin::validateNonceWorkerResult(job, wrongCandidatePosition) ==
+                   NonceWorkerResultError::CandidatePositionMismatch);
+
+    auto invalidCursor = result;
+    --invalidCursor.search.nextNonce;
+    expectTrue("worker result with a cursor inconsistent with its count is rejected",
+               argeus::bitcoin::validateNonceWorkerResult(job, invalidCursor) ==
+                   NonceWorkerResultError::InvalidCursor);
+
+    auto incompleteResult = result;
+    incompleteResult.search.candidate.reset();
+    incompleteResult.search.hashesComputed = 0;
+    incompleteResult.search.nextNonce = job.nonceRange.firstInclusive;
+    incompleteResult.search.rangeExhausted = false;
+    expectTrue("worker result cannot silently stop before completing its batch",
+               argeus::bitcoin::validateNonceWorkerResult(job, incompleteResult) ==
+                   NonceWorkerResultError::IncompleteBatch);
+
+    BlockHeader noCandidateHeader = header;
+    noCandidateHeader.nonce = 0;
+    auto lastNoCandidateHeader = noCandidateHeader;
+    lastNoCandidateHeader.nonce = 1;
+    const auto firstNoCandidateHash = argeus::bitcoin::hashHeader(noCandidateHeader);
+    const auto lastNoCandidateHash = argeus::bitcoin::hashHeader(lastNoCandidateHeader);
+    auto noCandidateTarget = targetFromDigest(firstNoCandidateHash);
+    const auto lastCandidateTarget = targetFromDigest(lastNoCandidateHash);
+    if (std::lexicographical_compare(
+            lastCandidateTarget.begin(), lastCandidateTarget.end(),
+            noCandidateTarget.begin(), noCandidateTarget.end()))
+    {
+        noCandidateTarget = lastCandidateTarget;
+    }
+    decrementTarget(noCandidateTarget);
+    auto noCandidateJob = job;
+    noCandidateJob.header = noCandidateHeader;
+    noCandidateJob.nonceRange = NonceRange{0, 2};
+    noCandidateJob.target = noCandidateTarget;
+    noCandidateJob.maxHashes = 2;
+    const auto completeBatch = argeus::bitcoin::executeNonceWorkerJob(noCandidateJob, cancellation);
+    expectTrue("worker returns no candidate below both tested hashes",
+               !completeBatch.search.candidate);
+    expectTrue("worker completes the requested no-candidate batch",
+               completeBatch.search.hashesComputed == 2 &&
+               completeBatch.search.nextNonce == 2 &&
+               completeBatch.search.rangeExhausted);
+    expectTrue("complete no-candidate batch passes contract validation",
+               argeus::bitcoin::validateNonceWorkerResult(noCandidateJob, completeBatch) ==
+                   NonceWorkerResultError::None);
+
+    std::atomic_bool preCancelled{true};
+    const auto cancelledBatch = argeus::bitcoin::executeNonceWorkerJob(noCandidateJob, preCancelled);
+    expectTrue("cancelled batch returns a consistent partial cursor",
+               cancelledBatch.search.cancelled &&
+               cancelledBatch.search.hashesComputed == 0 &&
+               argeus::bitcoin::validateNonceWorkerResult(noCandidateJob, cancelledBatch) ==
+                   NonceWorkerResultError::None);
+
+    auto invalidGeneration = job;
+    invalidGeneration.generationId = 0;
+    expectTrue("worker rejects jobs without a generation",
+               argeus::bitcoin::validateNonceWorkerResult(invalidGeneration, result) ==
+                   NonceWorkerResultError::InvalidJob);
+
+    auto unboundedJob = job;
+    unboundedJob.maxHashes = MaxNonceSearchBatchSize + 1;
+    bool rejected = false;
+    try
+    {
+        (void)argeus::bitcoin::executeNonceWorkerJob(unboundedJob, cancellation);
+    }
+    catch (const std::invalid_argument&)
+    {
+        rejected = true;
+    }
+    expectTrue("worker contract rejects an unbounded batch", rejected);
+}
+
 StratumJobTemplate validJobTemplate()
 {
     StratumJobTemplate job;
@@ -772,6 +912,7 @@ int main()
     testNonceSearchContinuesAcrossBatchesWithoutSkippingGenesis();
     testNonceSearchIncludesLastNonceWithoutWrapping();
     testNonceSearchHonorsCancellationAndRejectsInvalidInputs();
+    testNonceWorkerJobContractBindsAndVerifiesResults();
     testJobTemplateValidationAcceptsBoundedSnapshot();
     testJobTemplateValidationRejectsInvalidFieldsAndResourceLimits();
     testRejectsNullNonEmptyInput();

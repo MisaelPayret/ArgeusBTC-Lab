@@ -22,11 +22,16 @@ La UI/controlador supervisa un proceso worker dentro de un Windows Job Object,
 con limite CPU y kill-on-job-close. Sin permisos de escape a procesos hijos.
 El IPC implementado es solo un heartbeat por named pipe local `CurrentUserOnly`
 con frame fijo y secuencia estricta; un frame invalido, EOF o timeout detiene el
-Job Object. El protocolo de jobs (snapshot, rango, generation ID, cancelacion
-y resultados verificables) sigue pendiente. No usar shell para iniciar comandos.
-Keep the native hash library buildable and testable without the UI. The native miner
-accepts immutable job bytes plus a non-overlapping nonce range and a cancellable
-run token; it returns counts and candidates, not an “accepted” result.
+Job Object. The native API now defines a bounded in-process job/result contract
+with a nonzero generation ID, immutable header snapshot, assigned nonce range,
+target and at most 4096 hashes. Results preserve generation/range identity,
+cursor, count, cancellation/exhaustion state and at most one candidate; the
+validator checks these invariants and recomputes any candidate against the
+snapshot and target. It does not independently prove a no-candidate claim.
+This is not yet a serialized IPC protocol: the supervised process still sends
+heartbeats only. No shell is used to launch commands.
+Keep the native hash library buildable and testable without the UI; the core
+returns candidates, never a pool-accepted result.
 
 ## Data flow
 
@@ -76,7 +81,11 @@ features, and test/build identifiers. It must not synthesize shares or earnings.
   `searchNonceRange` checks each nonce against a nonzero big-endian target,
   observes atomic cancellation, and caps each call at 4096 hashes. It returns
   the next untested nonce and at most one candidate; it does not validate or
-  submit shares, and no benchmark or UI worker uses it yet.
+  submit shares. `NonceWorkerJob` and `NonceWorkerResult` bind this bounded
+  search to a nonzero generation ID and assigned range; the validator checks
+  result identity, progress invariants and candidate digest/target. The job
+  structs are native in-process types, not a wire format, and are not connected
+  to the supervised worker or benchmark.
 - Coinbase helpers concatenate already-decoded pieces and fold raw digest
   siblings in order. The caller must provide non-witness transaction bytes for
   a txid; transaction parsing and witness stripping are not implemented.
