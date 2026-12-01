@@ -37,10 +37,10 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; falta validar el sensor para autorizar carga |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 55 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 62 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
-| CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
+| CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close, heartbeat y guard AC fail-closed con timeout probado; guard AC/termico aun no conectado a UI, worker de hashing y sensor validado pendientes |
 | SHA-256d native core | Bounded search implemented | SHA-256d C++17 escalar y busqueda cancelable en lotes de hasta 4096 nonces; CMake + CTest pasan. Sin benchmark ni integracion con worker |
 | Offline benchmark | Not started | Bloqueado hasta integrar worker-core y validar sensor/controlador termico |
 | Smart controller and WPF | Partial | La sesion supervisada ahora detiene el proceso ante reducir/pausar/stop; API aun sin conectar a la UI o sensor validado, sin ajuste de carga ni perfiles medidos |
@@ -334,3 +334,10 @@ su interfaz, antes de distribuir esta integracion:
   estricto ni se recuperan lecturas que el propio sensor no expone. Nada de
   esto autoriza hashing, benchmark o carga sostenida. Release: Core 282/282,
   Desktop 58/58 y CTest 1/1.
+- 2026-12-01: guard AC de sesion prueba desconexion, estado desconocido y
+  excepcion o bloqueo del proveedor; cualquier estado distinto de AC conectado
+  detiene el worker y los errores se exponen. Poll maximo cada segundo y timeout
+  de lectura de un segundo; una llamada sincrona bloqueada no puede cancelarse,
+  pero no se inician lecturas adicionales. No conectado a UI ni combinado con
+  un sensor termico validado; pruebas Release: Desktop 62/62, Core 282/282 y
+  CTest 1/1. Sin mineria ni carga.

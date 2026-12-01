@@ -1,4 +1,5 @@
 using System.IO;
+using ArgeusBTC.Core.Engine;
 using ArgeusBTC.Core.Safety;
 using ArgeusBTC.Desktop.Services;
 
@@ -176,6 +177,74 @@ public class WindowsWorkerSessionTests
         {
             releaseSensor.Set();
             await producer.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    [Fact]
+    public async Task Power_guard_stops_when_ac_power_is_lost_during_the_session()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var power = new SequencePowerStatusProvider(true, false);
+
+        await session.MonitorAcPowerSafetyAsync(power, TimeSpan.FromMilliseconds(50), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(2));
+
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(2, power.ReadCount);
+    }
+
+    [Fact]
+    public async Task Power_guard_stops_when_ac_power_status_is_unknown()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var power = new SequencePowerStatusProvider(new bool?[] { null });
+
+        await session.MonitorAcPowerSafetyAsync(power, TimeSpan.FromMilliseconds(50), CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(2));
+
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(1, power.ReadCount);
+    }
+
+    [Fact]
+    public async Task Power_provider_failure_stops_the_worker_and_is_reported()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var error = new InvalidOperationException("Power status failed.");
+
+        var reportedError = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            session.MonitorAcPowerSafetyAsync(
+                new ThrowingPowerStatusProvider(error),
+                TimeSpan.FromMilliseconds(50),
+                CancellationToken.None));
+
+        Assert.Same(error, reportedError);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Power_guard_stops_when_status_provider_blocks()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        using var providerStarted = new ManualResetEventSlim();
+        using var releaseProvider = new ManualResetEventSlim();
+        using var providerFinished = new ManualResetEventSlim();
+        var power = new BlockingPowerStatusProvider(providerStarted, releaseProvider, providerFinished);
+
+        try
+        {
+            var guard = session.MonitorAcPowerSafetyAsync(
+                power, TimeSpan.FromMilliseconds(50), CancellationToken.None);
+            Assert.True(providerStarted.Wait(TimeSpan.FromSeconds(1)));
+            var error = await Assert.ThrowsAsync<TimeoutException>(() =>
+                guard.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.Equal("AC power status provider did not respond within one second.", error.Message);
+            await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            releaseProvider.Set();
+            Assert.True(providerFinished.Wait(TimeSpan.FromSeconds(1)));
         }
     }
 
@@ -376,6 +445,44 @@ public class WindowsWorkerSessionTests
         var state = new ThermalSafetyState(userConsent: true);
         state.PublishTemperature(new TemperatureReading(celsius, DateTimeOffset.UtcNow, "test sensor"));
         return state;
+    }
+
+    private sealed class SequencePowerStatusProvider(params bool?[] statuses) : IPowerStatusProvider
+    {
+        private int _readCount;
+
+        public int ReadCount => Volatile.Read(ref _readCount);
+
+        public bool? IsOnAcPower()
+        {
+            var index = Interlocked.Increment(ref _readCount) - 1;
+            return statuses[Math.Min(index, statuses.Length - 1)];
+        }
+    }
+
+    private sealed class ThrowingPowerStatusProvider(Exception error) : IPowerStatusProvider
+    {
+        public bool? IsOnAcPower() => throw error;
+    }
+
+    private sealed class BlockingPowerStatusProvider(
+        ManualResetEventSlim started,
+        ManualResetEventSlim release,
+        ManualResetEventSlim finished) : IPowerStatusProvider
+    {
+        public bool? IsOnAcPower()
+        {
+            started.Set();
+            try
+            {
+                release.Wait();
+                return true;
+            }
+            finally
+            {
+                finished.Set();
+            }
+        }
     }
 
     private sealed class AdjustableTimeProvider : TimeProvider

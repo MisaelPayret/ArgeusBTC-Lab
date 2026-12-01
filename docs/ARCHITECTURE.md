@@ -330,6 +330,15 @@ resumes it only after the CPU cap and kill-on-close protections are active.
 the Job Object and stops it on heartbeat failure. The heartbeat is not a mining
 worker or job protocol. UI thermal-action wiring, a validated load sensor, and
 hashing-load validation remain unimplemented; this is not load approval.
+`MonitorAcPowerSafetyAsync` independently polls the injected AC provider at a
+configured interval no greater than one second, dispatching each synchronous
+read away from the caller and imposing a one-second response deadline. It stops
+on battery, unknown status, timeout, provider error, or invalid configuration.
+A timed-out synchronous read cannot be forcibly canceled; the monitor stops
+and does not start another read. Tests use controlled providers to verify
+disconnect, unknown status, error reporting, and a blocked read. It is not wired
+to the UI or combined with a real thermal producer; real power transitions,
+suspension, and shutdown behavior remain to be verified on the target system.
 `MonitorThermalSafetyAsync` can guard a supervised session from a shared
 `ThermalSafetyState`: any action other than `Continue`,
 including `ReduceWork`, stops the process because no safe load-adjustment IPC

@@ -62,11 +62,14 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   caduca y detiene al worker inerte; el reloj de frescura es monotono.
 - [x] Procesar cada lectura termica publicada en orden; el desborde de la cola
   acotada detiene al worker en vez de perder muestras silenciosamente.
+- [x] Probar guard de sesion que detiene ante desconexion AC, estado desconocido
+  o error del proveedor; aun no esta conectado a la UI.
 - [ ] Conectar gate y monitor a la UI con sensor validado; no auto-reanudar
   procesos detenidos.
 - [ ] Validar el productor/sensor real, su ciclo de vida y que publique cada
   lectura disponible antes de autorizar carga.
-- [ ] Probar sensor ausente/caducado, AC desconectado, suspension/cierre.
+- [ ] Probar sensor ausente/caducado y validar AC, suspension/cierre en el
+  equipo objetivo.
 - [ ] Sin GPU, autostart, bloqueo de suspension ni tuning privilegiado.
 
 ## Milestone 5 — Bitcoin work and Stratum V1
@@ -156,6 +159,12 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   Toolchain, supervisor/heartbeat, guard termico fail-closed y busqueda nativa
   acotada estan implementados; el sensor validado, la integracion worker-core,
   el benchmark y el gate de inicio en UI siguen pendientes.
+- 2026-12-01: guard de sesion AC añadido y probado con proveedor controlado:
+  ante perdida de AC, estado desconocido, error o configuracion invalida,
+  detiene el worker. Incluye timeout ante proveedor bloqueado; la llamada
+  sincrona no puede cancelarse, pero el guard no inicia sondeos adicionales.
+  Son pruebas del adaptador, no una prueba real de transicion de energia. Sin
+  integracion UI, hashing ni benchmark.
 
 - 2026-11-29: ruta Android sustituida por Windows. Las tareas anteriores de
   APK/NDK no se completaron: quedan fuera del alcance elegido, no hechas.

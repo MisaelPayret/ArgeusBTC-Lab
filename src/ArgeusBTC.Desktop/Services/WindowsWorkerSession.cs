@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using ArgeusBTC.Core.Engine;
 using ArgeusBTC.Core.Safety;
 
 namespace ArgeusBTC.Desktop.Services;
@@ -35,6 +36,73 @@ internal sealed class WindowsWorkerSession : IDisposable
     public Task Completion { get; }
 
     public Task ProcessExit => _process.WaitForExitAsync();
+
+    public async Task MonitorAcPowerSafetyAsync(
+        IPowerStatusProvider powerStatusProvider,
+        TimeSpan sampleInterval,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            ArgumentNullException.ThrowIfNull(powerStatusProvider);
+            if (sampleInterval <= TimeSpan.Zero || sampleInterval > TimeSpan.FromSeconds(1))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(sampleInterval),
+                    "AC power must be checked at least once per second.");
+            }
+
+            using var powerCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _monitorCancellation.Token);
+            while (true)
+            {
+                powerCancellation.Token.ThrowIfCancellationRequested();
+                var powerRead = Task.Run(powerStatusProvider.IsOnAcPower);
+                bool? isOnAcPower;
+                try
+                {
+                    isOnAcPower = await powerRead
+                        .WaitAsync(TimeSpan.FromSeconds(1), powerCancellation.Token)
+                        .ConfigureAwait(false);
+                }
+                catch (TimeoutException error)
+                {
+                    throw new TimeoutException(
+                        "AC power status provider did not respond within one second.",
+                        error);
+                }
+
+                if (isOnAcPower != true)
+                {
+                    Stop();
+                    return;
+                }
+
+                await Task.Delay(sampleInterval, powerCancellation.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (_monitorCancellation.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception safetyError)
+        {
+            try
+            {
+                Stop();
+            }
+            catch (Exception stopError) when (stopError is Win32Exception or ObjectDisposedException)
+            {
+                throw new AggregateException(
+                    "AC power safety monitoring failed and the worker could not be stopped.",
+                    safetyError,
+                    stopError);
+            }
+
+            throw;
+        }
+    }
 
     public async Task<ThermalAction> MonitorThermalSafetyAsync(
         ThermalSafetyState state,
