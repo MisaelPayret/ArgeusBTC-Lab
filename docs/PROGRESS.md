@@ -35,7 +35,7 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 137 tests de Core y 24 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 160 tests de Core y 24 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (verificado) implementados; lectura en el equipo, licencia de integracion para distribuir, sensor para carga y Job Object pendientes |
@@ -43,7 +43,7 @@ Last updated: 2026-12-01
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
 | Smart controller and WPF | Not started | Perfiles, latencias y limites no implementados |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit provisto, rangos concurrentes, snapshots decodificados y parser/framing offline; sin contexto de dificultad ni nonce search |
-| Stratum V1 | Partial | Framing, parsers y conversion exacta de dificultad a share target offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
+| Stratum V1 | Partial | Framing, notificaciones, respuesta de suscripcion y conversion exacta de dificultad offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
 | Notebook sustained validation | Not started | Ninguna medicion de carga/energia/temperatura |
 | Windows release | Preview | Publicacion actual en `%LOCALAPPDATA%\Programs\Argeus BTC Lab Sensors` (destino de `publish.ps1`) y acceso directo actualizado |
@@ -216,3 +216,6 @@ su interfaz, antes de distribuir esta integracion:
   mas de 256 bits. Pruebas focalizadas 32/32; 3.500 casos comparados con
   aritmetica racional independiente; Release: Core 137/137, Desktop 24/24 y
   build sin advertencias. Sin pool, hashrate medido ni mineria.
+- 2026-12-01: parser offline de respuesta de suscripcion con ID coincidente,
+  limites de estructura y valores extranonce; errores del pool no son exito.
+  Pruebas focalizadas 23/23; Release: Core 160/160 y Desktop 24/24.

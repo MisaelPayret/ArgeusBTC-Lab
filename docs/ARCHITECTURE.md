@@ -140,6 +140,16 @@ and .NET 10's unsigned big-endian
 and [`ToByteArray`](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.biginteger.tobytearray?view=net-10.0)
 define the parsing and encoding boundaries.
 
+`Core.Pool.StratumSubscribeResponseParser` parses an offline V1 subscribe
+response only when its nonnegative integer ID matches the caller's pending
+request. It bounds the JSON message/depth, subscription entries and text,
+and both extranonce sizes. Valid pool errors are reported separately with
+their numeric code, never as success; server error text is not retained.
+The parser does not send requests, manage pending IDs or change session state.
+The supported response shape follows the
+[`mining.subscribe` description](https://en.bitcoin.it/wiki/Stratum_mining_protocol#mining.subscribe);
+individual pool compatibility remains unverified.
+
 The offline native core can concatenate already-decoded coinbase parts and
 fold ordered siblings as `SHA256d(current || sibling)`. Inputs and outputs are
 raw digest bytes, not display-order hex; the coinbase txid is the SHA-256d of

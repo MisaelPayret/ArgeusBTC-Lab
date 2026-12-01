@@ -66,6 +66,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   explicit handling of oversized, empty and truncated messages.
 - [x] Convert an exact difficulty number to a validated share target using an
   explicit caller-supplied difficulty-one reference.
+- [x] Parse bounded `mining.subscribe` responses offline, matching request ID
+  and preserving subscriptions and extranonce values.
 - [ ] Parse the remaining negotiated messages and validate non-witness
   transaction serialization.
 - [ ] Integrate framing with a timed, validated TLS connection.
@@ -126,4 +128,7 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - 2026-12-01: conversion offline exacta de difficulty a share target, con
   referencia de dificultad 1 explicita, limites y errores verificables. La
   convencion del pool, su integracion y la red siguen sin validar.
+- 2026-12-01: parser offline de respuesta `mining.subscribe`; comprueba ID,
+  limite de mensaje, suscripciones, extranonce y error del pool. Sin sesion ni
+  compatibilidad validada con un pool real.
 

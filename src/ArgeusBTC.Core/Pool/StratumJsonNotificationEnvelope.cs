@@ -175,7 +175,7 @@ internal static class StratumJsonNotificationEnvelope
         return true;
     }
 
-    private static string ReadPropertyName(JsonProperty property)
+    internal static string ReadPropertyName(JsonProperty property)
     {
         try
         {
