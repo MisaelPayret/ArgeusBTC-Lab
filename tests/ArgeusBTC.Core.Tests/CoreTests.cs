@@ -100,6 +100,93 @@ public class SafetyGateTests
         Assert.False(SafetyGateEvaluator.CanStart(SafetyGateEvaluator.Evaluate(AllPass() with { OnAcPower = null })));
 }
 
+public class ThermalSafetyControllerTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Requests_work_reduction_and_pause_at_configured_thresholds()
+    {
+        var controller = new ThermalSafetyController();
+
+        Assert.Equal(ThermalAction.Continue, Evaluate(controller, 69, Now));
+        Assert.Equal(ThermalAction.ReduceWork, Evaluate(controller, 70, Now.AddSeconds(1)));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 80, Now.AddSeconds(2)));
+    }
+
+    [Fact]
+    public void Resumes_only_after_continuous_cool_hold_and_requests_reduced_work()
+    {
+        var timeProvider = new TestTimeProvider();
+        var controller = new ThermalSafetyController(timeProvider);
+        var policy = new ThermalPolicy(ResumeHoldSeconds: 60, StaleAfterSeconds: 120);
+
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 80, Now, policy));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 64, Now.AddSeconds(1), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(59));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 64, Now.AddSeconds(60), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(ThermalAction.ResumeAtReducedWork, Evaluate(controller, 64, Now.AddSeconds(61), policy));
+    }
+
+    [Fact]
+    public void Warming_above_resume_threshold_restarts_the_cool_hold()
+    {
+        var timeProvider = new TestTimeProvider();
+        var controller = new ThermalSafetyController(timeProvider);
+        var policy = new ThermalPolicy(ResumeHoldSeconds: 60, StaleAfterSeconds: 120);
+
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 80, Now, policy));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 64, Now.AddSeconds(1), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 66, Now.AddSeconds(31), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 64, Now.AddSeconds(32), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(59));
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 64, Now.AddSeconds(91), policy));
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(ThermalAction.ResumeAtReducedWork, Evaluate(controller, 64, Now.AddSeconds(92), policy));
+    }
+
+    [Fact]
+    public void Missing_or_stale_sensor_and_withdrawn_consent_latch_stop()
+    {
+        var controller = new ThermalSafetyController();
+        var policy = new ThermalPolicy(ResumeHoldSeconds: 1);
+
+        Assert.Equal(ThermalAction.Pause, Evaluate(controller, 80, Now, policy));
+        Assert.Equal(ThermalAction.Stop, controller.Evaluate(null, policy, Now, userConsent: true));
+        Assert.Equal(ThermalAction.Stop, Evaluate(controller, 64, Now.AddSeconds(1), policy));
+        var staleController = new ThermalSafetyController();
+        Assert.Equal(ThermalAction.Stop,
+            staleController.Evaluate(Reading(64, Now), policy, Now.AddSeconds(6), userConsent: true));
+        var consentController = new ThermalSafetyController();
+        Assert.Equal(ThermalAction.Stop,
+            consentController.Evaluate(Reading(64, Now.AddSeconds(6)), policy, Now.AddSeconds(6), userConsent: false));
+    }
+
+    private static ThermalAction Evaluate(
+        ThermalSafetyController controller,
+        double celsius,
+        DateTimeOffset now,
+        ThermalPolicy? policy = null) =>
+        controller.Evaluate(Reading(celsius, now), policy ?? new ThermalPolicy(), now, userConsent: true);
+
+    private static TemperatureReading Reading(double celsius, DateTimeOffset timestamp) =>
+        new(celsius, timestamp, "test");
+
+    private sealed class TestTimeProvider : TimeProvider
+    {
+        private long _timestamp;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _timestamp;
+
+        public void Advance(TimeSpan elapsed) => _timestamp += elapsed.Ticks;
+    }
+}
+
 public class PoolSettingsValidatorTests
 {
     [Theory]

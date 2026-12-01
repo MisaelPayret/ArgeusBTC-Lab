@@ -309,6 +309,12 @@ stop; el cap CPU no garantiza temperatura/potencia.
 are present exactly once and every supplied gate passes.
 Thermal policy thresholds must be nonnegative and strictly ordered below the
 90 C pause ceiling; invalid numeric values block startup.
+`ThermalSafetyController` models `ReduceWork` at the reduce threshold,
+`Pause` at the pause threshold, and thermal recovery only after a continuous
+cool hold, returning `ResumeAtReducedWork`. Missing/stale/implausible readings,
+invalid policy, or withdrawn consent return `Stop`. This core decision model is
+session-scoped and latches `Stop`; it is not yet connected to a worker or proof
+of hardware protection.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

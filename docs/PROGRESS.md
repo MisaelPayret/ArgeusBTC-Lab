@@ -41,7 +41,7 @@ Last updated: 2026-12-01
 | CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (verificado) implementados; lectura en el equipo, licencia de integracion para distribuir, sensor para carga y Job Object pendientes |
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
-| Smart controller and WPF | Not started | Perfiles, latencias y limites no implementados |
+| Smart controller and WPF | Partial | Decision termica pura con reducir/pausar/reanudar tras enfriamiento/stop; aun sin worker que la aplique ni perfiles medidos |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni nonce search |
 | Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
@@ -271,3 +271,10 @@ su interfaz, antes de distribuir esta integracion:
   umbrales negativos y valores no finitos; las pruebas primero reprodujeron
   ambos casos negativos y luego pasaron. Suite Release: Core 278/278 y Desktop
   24/24. Sin carga ni mineria.
+- 2026-12-01: `ThermalSafetyController` define decisiones puras para reducir
+  al umbral configurado, pausar, exigir enfriamiento continuo antes de reanudar
+  en modo reducido y detenerse ante sensor invalido/obsoleto o consentimiento
+  retirado; la decision de stop queda enclavada durante la sesion. Cuatro
+  pruebas cubren limites e interrupcion del enfriamiento.
+  Sigue sin integracion con un worker; Release: Core 282/282, Desktop 24/24.
+  No se inicio carga ni mineria.
