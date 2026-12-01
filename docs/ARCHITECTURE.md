@@ -159,6 +159,18 @@ snapshot validator checks decoded field sizes only; transaction validation,
 network integration of framing, and limits on all other transport buffers
 remain requirements for the future pool adapter.
 
+`Core.Bitcoin.BitcoinTransactionSerialization` checks non-witness transaction
+framing offline: fixed fields, nonzero input/output counts, canonical
+CompactSize values, complete scripts, lock time and no trailing bytes.
+Defaults limit the transaction to 4,000,000 bytes, scripts to 10,000 bytes and
+each input/output count to 100,000; these are local resource policies, not a
+claim of consensus validity. Witness serialization is not accepted or stripped.
+The validator does not interpret scripts, amounts, previous outputs or coinbase
+rules and is not connected to job preparation. Compare
+[Bitcoin's transaction format](https://developer.bitcoin.org/reference/transactions.html#raw-transaction-format)
+and Bitcoin Core's [CompactSize reader](https://github.com/bitcoin/bitcoin/blob/master/src/serialize.h)
+for serialization details.
+
 Parse compact `nBits` into a validated target; reject malformed/overflowing
 targets and enforce the configured network proof-of-work limit. Validate the
 expected difficulty against chain context. Compare the 256-bit hash with share and

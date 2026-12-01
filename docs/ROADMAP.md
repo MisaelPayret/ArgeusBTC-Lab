@@ -68,8 +68,10 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   explicit caller-supplied difficulty-one reference.
 - [x] Parse bounded `mining.subscribe` responses offline, matching request ID
   and preserving subscriptions and extranonce values.
-- [ ] Parse the remaining negotiated messages and validate non-witness
-  transaction serialization.
+- [x] Check bounded non-witness transaction framing and canonical CompactSize
+  encodings offline, independently of consensus validation.
+- [ ] Parse remaining negotiated messages; validate coinbase semantics and
+  integrate transaction checks into job preparation.
 - [ ] Integrate framing with a timed, validated TLS connection.
 - [x] Enforce a decoded target against an explicit proof-of-work limit.
 - [ ] Validate expected `nBits` from chain context and keep network/share
@@ -131,4 +133,7 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - 2026-12-01: parser offline de respuesta `mining.subscribe`; comprueba ID,
   limite de mensaje, suscripciones, extranonce y error del pool. Sin sesion ni
   compatibilidad validada con un pool real.
+- 2026-12-01: validador offline estructural de transacciones sin witness,
+  longitudes CompactSize canonicas y limites de bytes, entradas, salidas y
+  scripts. No valida consenso ni caracteristicas de coinbase.
 
