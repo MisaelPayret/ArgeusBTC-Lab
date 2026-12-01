@@ -4,7 +4,6 @@
              xmlns:vm="clr-namespace:ArgeusBTC.Desktop.ViewModels"
              xmlns:views="clr-namespace:ArgeusBTC.Desktop.Views"
              xmlns:conv="clr-namespace:ArgeusBTC.Desktop.Converters"
-             StartupUri="MainWindow.xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace ArgeusBTC.Desktop.Services;
@@ -162,6 +163,61 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
         }
     }
 
+    public async Task MonitorHeartbeatsAsync(
+        Stream heartbeatStream,
+        TimeSpan heartbeatTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(heartbeatStream);
+        if (!heartbeatStream.CanRead)
+        {
+            throw new ArgumentException("Heartbeat stream must be readable.", nameof(heartbeatStream));
+        }
+        if (heartbeatTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(heartbeatTimeout));
+        }
+
+        var frame = new byte[WorkerHeartbeatProtocol.FrameLength];
+        ulong expectedSequence = 1;
+        while (true)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(heartbeatTimeout);
+            try
+            {
+                await ReadFrameAsync(heartbeatStream, frame, timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+            {
+                var timeoutError = new TimeoutException("Worker heartbeat timed out.", error);
+                StopAfterHeartbeatFailure(timeoutError);
+                throw timeoutError;
+            }
+            catch (EndOfStreamException error)
+            {
+                StopAfterHeartbeatFailure(error);
+                throw;
+            }
+            catch (IOException error)
+            {
+                StopAfterHeartbeatFailure(error);
+                throw;
+            }
+
+            if (!WorkerHeartbeatProtocol.TryRead(frame, out var sequence) ||
+                sequence != expectedSequence ||
+                sequence == ulong.MaxValue)
+            {
+                var error = new InvalidDataException("Worker heartbeat frame or sequence is invalid.");
+                StopAfterHeartbeatFailure(error);
+                throw error;
+            }
+
+            expectedSequence++;
+        }
+    }
+
     public void Dispose()
     {
         lock (_sync)
@@ -255,6 +311,33 @@ internal sealed class WindowsJobObjectSupervisor : IDisposable
 
         commandLine.Append('\\', checked(backslashes * 2));
         commandLine.Append('"');
+    }
+
+    private static async Task ReadFrameAsync(Stream stream, byte[] frame, CancellationToken cancellationToken)
+    {
+        var offset = 0;
+        while (offset < frame.Length)
+        {
+            var read = await stream.ReadAsync(frame.AsMemory(offset), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                throw new EndOfStreamException("Worker heartbeat stream closed.");
+            }
+
+            offset += read;
+        }
+    }
+
+    private void StopAfterHeartbeatFailure(Exception failure)
+    {
+        try
+        {
+            Stop();
+        }
+        catch (Exception stopError) when (stopError is Win32Exception or ObjectDisposedException)
+        {
+            throw new AggregateException("Heartbeat failed and the worker could not be stopped.", failure, stopError);
+        }
     }
 
     private sealed class SafeJobObjectHandle : SafeHandleZeroOrMinusOneIsInvalid

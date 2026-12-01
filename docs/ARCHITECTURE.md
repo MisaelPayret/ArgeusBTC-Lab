@@ -1,9 +1,10 @@
 # DHE Architecture — Windows x64
 
 Revision: 2026-12-01. Arquitectura vigente para esta notebook. Existe una
-referencia portable C++17 de SHA-256/SHA-256d con vectores conocidos; aun no
-hay busqueda de nonces, worker ni mineria. Bitcoin SHA-256d exclusivamente;
-1 TH/s es una meta abierta, no una propiedad de esta arquitectura.
+referencia portable C++17 de SHA-256/SHA-256d con vectores conocidos y un worker
+WPF de heartbeat para validar supervision; aun no hay busqueda de nonces ni
+mineria. Bitcoin SHA-256d exclusivamente; 1 TH/s es una meta abierta, no una
+propiedad de esta arquitectura.
 
 ## Module boundaries
 
@@ -19,9 +20,10 @@ hay busqueda de nonces, worker ni mineria. Bitcoin SHA-256d exclusivamente;
 
 La UI/controlador supervisa un proceso worker dentro de un Windows Job Object,
 con limite CPU y kill-on-job-close. Sin permisos de escape a procesos hijos.
-IPC local restringido y acotado: snapshot de cabecera, target, intervalo,
-generation ID y cancelacion; respuesta con conteo y candidatos verificables.
-Heartbeat ausente >5 s detiene el worker. No usar shell para iniciar comandos.
+El IPC implementado es solo un heartbeat por named pipe local `CurrentUserOnly`
+con frame fijo y secuencia estricta; un frame invalido, EOF o timeout detiene el
+Job Object. El protocolo de jobs (snapshot, rango, generation ID, cancelacion
+y resultados verificables) sigue pendiente. No usar shell para iniciar comandos.
 Keep the native hash library buildable and testable without the UI. The native miner
 accepts immutable job bytes plus a non-overlapping nonce range and a cancellable
 run token; it returns counts and candidates, not an “accepted” result.
@@ -320,8 +322,10 @@ a hard CPU cap and kill-on-close; `Stop` terminates all assigned processes.
 Its tests start an idle process and verify termination within one second.
 `StartInJob` creates a process suspended, assigns it to the Job Object, and
 resumes it only after the CPU cap and kill-on-close protections are active.
-Heartbeat monitoring, worker IPC, thermal-action integration, and validation
-under hashing load remain unimplemented; this is not load approval.
+`WindowsWorkerSession` launches the executable's `--worker-heartbeat` mode under
+the Job Object and stops it on heartbeat failure. The heartbeat is not a mining
+worker or job protocol. Thermal-action integration, a validated load sensor,
+and hashing-load validation remain unimplemented; this is not load approval.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

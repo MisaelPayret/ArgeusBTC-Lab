@@ -9,7 +9,8 @@ Last updated: 2026-12-01
 - Objetivo: Bitcoin SHA-256d local. Meta 1 TH/s aspiracional, no demostrada.
 - Fase 1 (interfaz) lista: app WPF .NET 10 `ArgeusBTCLab.exe` navegable.
   El nucleo nativo calcula SHA-256/SHA-256d para buffers, pero no busca nonces
-  ni cuenta hashes mineros; sigue sin existir un motor conectado a la app.
+  ni cuenta hashes mineros; sigue sin existir un worker de hashing conectado
+  al controlador.
 - Modo "Datos simulados" solo para revisar el diseno: rotulado SIMULADO,
   banda de aviso, nunca se guarda.
 - Hardware observado anteriormente: Ryzen 7 7730U, 8C/16T, 32 GiB instalados,
@@ -34,14 +35,14 @@ Last updated: 2026-12-01
 | Phase | State | Evidence / blocker |
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
-| Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 30 de Desktop pasan |
+| Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; falta validar el sensor para autorizar carga |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 39 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
-| CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (consulta) y Job Object con cap duro/kill-on-close; lanzamiento suspendido, asignacion previa al resume y parada probados en proceso inactivo; sensor validado, heartbeat e integracion del worker de mineria pendientes |
+| CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
-| Smart controller and WPF | Partial | Decision termica pura con reducir/pausar/reanudar tras enfriamiento/stop; aun sin worker que la aplique ni perfiles medidos |
+| Smart controller and WPF | Partial | Decision termica pura con reducir/pausar/reanudar tras enfriamiento/stop; aun sin integracion con el worker ni perfiles medidos |
 | Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni nonce search |
 | Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
@@ -69,7 +70,7 @@ Last updated: 2026-12-01
    estado de activacion. La convencion de dificultad se verificara con el pool
    elegido antes de conectar.
 2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y
-   probar supervisor, AC, heartbeat, stop y sensor ausente.
+   probar supervisor, AC, heartbeat, stop y sensor ausente con el controlador.
 3. Medir baseline seguro y kernels existentes; despues optimizaciones x86.
 4. Integrar framing en una conexion con TLS, limites y timeouts solo despues
    de validar sensor/supervisor. Antes de elegir pool o pedir una direccion
@@ -290,5 +291,11 @@ su interfaz, antes de distribuir esta integracion:
   de que la proteccion quedo activa. Argumentos se escapan para la linea de
   comandos Windows y el limite de longitud se valida. Pruebas con PowerShell
   inerte verifican arranque, parada, cierre e inexistencia del ejecutable.
-  Release: Core 282/282, Desktop 30/30. Heartbeat/IPC y worker de mineria
-  siguen pendientes; no se ejecuto hashing ni carga.
+  Release: Core 282/282, Desktop 30/30. No se ejecuto hashing ni carga.
+- 2026-12-01: heartbeat por named pipe local `CurrentUserOnly`, frame fijo con
+  magia y secuencia estricta; EOF, frame invalido o timeout detienen el Job
+  Object. El ejecutable WPF tiene modo `--worker-heartbeat` sin UI y la prueba
+  de sesion lo lanza bajo el Job Object; pruebas adicionales cubren protocolo,
+  perdida de heartbeat y secuencia invalida. Suite Release: Core 282/282,
+  Desktop 39/39. Esto valida IPC/supervision con un worker inerte, no hashing:
+  no se conecta al controlador termico ni habilita carga.

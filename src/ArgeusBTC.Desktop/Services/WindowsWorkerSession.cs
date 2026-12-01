@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Threading;
+
+namespace ArgeusBTC.Desktop.Services;
+
+internal sealed class WindowsWorkerSession : IDisposable
+{
+    private readonly NamedPipeServerStream _heartbeatPipe;
+    private readonly WindowsJobObjectSupervisor _supervisor;
+    private readonly Process _process;
+    private readonly CancellationTokenSource _monitorCancellation = new();
+    private readonly TimeSpan _heartbeatTimeout;
+    private readonly object _sync = new();
+    private bool _stopped;
+    private bool _disposed;
+
+    private WindowsWorkerSession(
+        NamedPipeServerStream heartbeatPipe,
+        WindowsJobObjectSupervisor supervisor,
+        Process process,
+        TimeSpan heartbeatTimeout)
+    {
+        _heartbeatPipe = heartbeatPipe;
+        _supervisor = supervisor;
+        _process = process;
+        _heartbeatTimeout = heartbeatTimeout;
+        Completion = MonitorAsync();
+    }
+
+    public Task Completion { get; }
+
+    public Task ProcessExit => _process.WaitForExitAsync();
+
+    public static async Task<WindowsWorkerSession> StartAsync(
+        string executablePath,
+        Func<string, IReadOnlyList<string>> buildArguments,
+        int cpuCapPercent,
+        TimeSpan heartbeatTimeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(executablePath);
+        ArgumentNullException.ThrowIfNull(buildArguments);
+        if (heartbeatTimeout <= TimeSpan.Zero || heartbeatTimeout > TimeSpan.FromMinutes(1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(heartbeatTimeout));
+        }
+
+        var pipeName = WorkerHeartbeatClient.CreatePipeName();
+        var pipe = new NamedPipeServerStream(
+            pipeName,
+            PipeDirection.In,
+            1,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
+            WorkerHeartbeatProtocol.FrameLength,
+            0);
+        var supervisor = new WindowsJobObjectSupervisor(cpuCapPercent);
+        Process? process = null;
+        try
+        {
+            var arguments = buildArguments(pipeName);
+            process = supervisor.StartInJob(executablePath, arguments, Path.GetDirectoryName(executablePath));
+
+            using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            connectTimeout.CancelAfter(heartbeatTimeout);
+            try
+            {
+                await pipe.WaitForConnectionAsync(connectTimeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("Worker did not connect to its heartbeat pipe.", error);
+            }
+
+            return new WindowsWorkerSession(pipe, supervisor, process, heartbeatTimeout);
+        }
+        catch
+        {
+            supervisor.Dispose();
+            pipe.Dispose();
+            process?.Dispose();
+            throw;
+        }
+    }
+
+    public void Stop()
+    {
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_stopped)
+            {
+                return;
+            }
+
+            _stopped = true;
+            _monitorCancellation.Cancel();
+            try
+            {
+                _supervisor.Stop();
+            }
+            finally
+            {
+                _heartbeatPipe.Dispose();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _monitorCancellation.Cancel();
+            try
+            {
+                _supervisor.Dispose();
+            }
+            finally
+            {
+                _heartbeatPipe.Dispose();
+                _process.Dispose();
+                _monitorCancellation.Dispose();
+            }
+        }
+    }
+
+    private async Task MonitorAsync()
+    {
+        try
+        {
+            await _supervisor.MonitorHeartbeatsAsync(
+                _heartbeatPipe,
+                _heartbeatTimeout,
+                _monitorCancellation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_monitorCancellation.IsCancellationRequested)
+        {
+        }
+    }
+}
