@@ -187,6 +187,17 @@ duplicate map keys are rejected, and pool errors retain only their numeric
 code. Per BIP 310, the caller must send this negotiation before accepting
 `mining.set_version_mask`; neither parser manages connection state.
 
+`Core.Pool.StratumReconnectParser` parses the legacy `client.reconnect`
+suggestion described by the
+[Bitcoin Wiki Stratum V1 reference](https://en.bitcoin.it/wiki/Stratum_mining_protocol)
+(which notes that Stratum V1 has no formal BIP specification). It bounds host
+text, port, and optional wait time (default maximum one hour; configurable up
+to 24 hours), and rejects control characters and URL-like host delimiters.
+The result is untrusted data only; the parser never redirects or reconnects.
+Any future connection layer must apply the destination policy in
+[SECURITY.md](SECURITY.md), must not send credentials to an unapproved host,
+and must not silently downgrade TLS.
+
 `Core.Pool.StratumCoinbaseBuilder` inserts the negotiated extranonce1 and an
 extranonce2 of exactly the announced byte length between the parsed notify's
 prefix and suffix. It checks hex inputs and total size before decoding, then
@@ -246,9 +257,9 @@ with bounded `Backoff` transitions for recoverable transport errors.
   message limits; reject malformed or unexpected fields explicitly.
 - Current offline slice: newline framing plus `mining.notify`,
   `mining.set_extranonce`, `mining.set_difficulty`, `client.show_message`,
-  `mining.set_version_mask`, `mining.configure` responses, subscribe responses,
-  and boolean responses are bounded. Socket integration/timeouts and
-  version-rolling session state remain unimplemented.
+  `client.reconnect`, `mining.set_version_mask`, `mining.configure` responses,
+  subscribe responses, and boolean responses are bounded. Socket
+  integration/timeouts and version-rolling session state remain unimplemented.
 - Never place credentials or full secret-bearing messages in logs.
 - Require TLS for supported endpoints; validate certificates with platform
   trust by default. Plain TCP must be an explicit, clearly warned opt-in if

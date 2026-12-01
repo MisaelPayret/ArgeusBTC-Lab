@@ -74,6 +74,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   the BIP 310 32-bit hexadecimal mask.
 - [x] Parse matched `mining.configure` responses for version-rolling status and
   mask without retaining pool-provided text.
+- [x] Parse bounded `client.reconnect` suggestions offline without following
+  them or authorizing credential forwarding.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
 - [x] Check the coinbase null outpoint and script length offline.

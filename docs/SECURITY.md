@@ -73,8 +73,9 @@ Revision: 2026-11-29. Meta 1 TH/s nunca autoriza relajar protecciones.
 - `clean_jobs=true` cancela jobs antiguos; false no invalida por si solo.
   Cambios extranonce/target se asocian al job adecuado segun servidor.
   Connection loss o stop cancela trabajo; no enviar candidatos invalidados.
-- `client.reconnect` no autoriza enviar credenciales a un host arbitrario.
-  Exigir destino permitido o confirmacion y no rebajar TLS silenciosamente.
+- `client.reconnect` is only an untrusted suggestion in the offline parser; it
+  never authorizes credentials to an arbitrary host. Require an allowed
+  destination or user confirmation, and never downgrade TLS silently.
 - Scrub credentials from error text and logs. Include enough redacted context
   for debugging without serializing full sensitive messages.
 

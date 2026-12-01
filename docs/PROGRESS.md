@@ -255,3 +255,8 @@ su interfaz, antes de distribuir esta integracion:
   bits fuera de la mascara. No valida ni guarda el estado de negociacion y no
   construye `mining.submit`. Build nativo Release y CTest 1/1 pasan. Sin pool
   ni mineria.
+- 2026-12-01: parser offline de `client.reconnect` conserva host/puerto y espera
+  opcional acotados, sin ejecutar la redireccion; rechaza parametros, rangos,
+  texto de host inseguro y JSON/Unicode invalido. La futura conexion sigue
+  obligada a aplicar allowlist/confirmacion y TLS. Pruebas focalizadas: 16/16;
+  suite Release: Core 266/266 y Desktop 24/24. Sin conexion ni mineria.
