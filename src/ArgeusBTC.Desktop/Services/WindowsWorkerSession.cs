@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using ArgeusBTC.Core.Safety;
 
@@ -36,16 +37,14 @@ internal sealed class WindowsWorkerSession : IDisposable
     public Task ProcessExit => _process.WaitForExitAsync();
 
     public async Task<ThermalAction> MonitorThermalSafetyAsync(
-        Func<TemperatureReading?> readTemperature,
-        Func<bool> hasUserConsent,
+        ThermalSafetyState state,
         ThermalPolicy policy,
         TimeSpan sampleInterval,
         CancellationToken cancellationToken)
     {
         try
         {
-            ArgumentNullException.ThrowIfNull(readTemperature);
-            ArgumentNullException.ThrowIfNull(hasUserConsent);
+            ArgumentNullException.ThrowIfNull(state);
             ArgumentNullException.ThrowIfNull(policy);
             if (!policy.IsCoherent)
             {
@@ -64,21 +63,64 @@ internal sealed class WindowsWorkerSession : IDisposable
                 cancellationToken,
                 _monitorCancellation.Token);
             var controller = new ThermalSafetyController();
+            var freshnessWindow = TimeSpan.FromSeconds(policy.StaleAfterSeconds);
+            DateTimeOffset? lastReadingTimestamp = null;
+            long freshnessStart = 0;
+            var freshnessBudget = TimeSpan.Zero;
             while (true)
             {
                 thermalCancellation.Token.ThrowIfCancellationRequested();
+                var observation = state.Temperature;
+                if (observation.Error is { } sensorError)
+                {
+                    ExceptionDispatchInfo.Capture(sensorError).Throw();
+                }
+
                 var action = controller.Evaluate(
-                    readTemperature(),
+                    observation.Reading,
                     policy,
-                    DateTimeOffset.UtcNow,
-                    hasUserConsent());
+                    state.Clock.GetUtcNow(),
+                    state.HasConsent);
                 if (action != ThermalAction.Continue)
                 {
                     Stop();
                     return action;
                 }
 
-                await Task.Delay(sampleInterval, thermalCancellation.Token).ConfigureAwait(false);
+                var readingTimestamp = observation.Reading!.Timestamp;
+                if (lastReadingTimestamp is { } last && readingTimestamp < last)
+                {
+                    Stop();
+                    return ThermalAction.Stop;
+                }
+
+                if (lastReadingTimestamp is null || readingTimestamp > lastReadingTimestamp)
+                {
+                    var ageAtPublication = observation.PublishedAt - readingTimestamp;
+                    if (ageAtPublication < TimeSpan.Zero || ageAtPublication >= freshnessWindow ||
+                        (lastReadingTimestamp is not null &&
+                         state.Clock.GetElapsedTime(freshnessStart, observation.PublishedTimestamp) >= freshnessBudget))
+                    {
+                        Stop();
+                        return ThermalAction.Stop;
+                    }
+
+                    lastReadingTimestamp = readingTimestamp;
+                    freshnessStart = observation.PublishedTimestamp;
+                    freshnessBudget = freshnessWindow - ageAtPublication;
+                }
+
+                var remaining = freshnessBudget - state.Clock.GetElapsedTime(
+                    freshnessStart, state.Clock.GetTimestamp());
+                if (remaining <= TimeSpan.Zero)
+                {
+                    Stop();
+                    return ThermalAction.Stop;
+                }
+
+                await Task.Delay(
+                    remaining < sampleInterval ? remaining : sampleInterval,
+                    thermalCancellation.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (_monitorCancellation.IsCancellationRequested)

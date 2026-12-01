@@ -18,7 +18,8 @@ Last updated: 2026-12-01
 - .NET SDK 10.0.404 instalado localmente en `.tools\dotnet` (sin cambios
   globales); CMake 4.4.4 y Visual Studio Build Tools 2022 (17.14.45, MSVC
   19.44.35230 x64) instalados. Alimentacion AC consultada por API nativa de
-  Windows; el sensor validado para carga y el supervisor siguen pendientes.
+  Windows; el supervisor de proceso inerte existe, pero el sensor validado para
+  carga y la integracion del controlador siguen pendientes.
 - Hay lectura visual de temperatura siempre activa, independiente de la sesion:
   HWiNFO (die) si publica memoria compartida y, si no, la zona ACPI `\_TZ.THRM`
   (aproximada, ~8 s, verificada en este equipo: 74-77 C en reposo). La lectura
@@ -36,7 +37,7 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; falta validar el sensor para autorizar carga |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 46 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 55 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
@@ -323,3 +324,13 @@ su interfaz, antes de distribuir esta integracion:
   hasta el nonce Genesis y el ultimo nonce `0xffffffff` sin desbordamiento,
   con hashes contrastados mediante Python `hashlib`. CTest Release pasa; son
   pocos hashes de prueba, no benchmark ni carga sostenida.
+- 2026-12-01: el guard termico ya no ejecuta callbacks de sensor ni de
+  consentimiento. Un snapshot atomico conserva la fecha real de la lectura;
+  bloqueo del productor, lectura caducada o revocacion detienen al worker
+  inerte. La caducidad tambien usa reloj monotono y no se renueva al repetir
+  una muestra; ausencia y error de sensor quedan enclavados. Se reprodujo el
+  bloqueo anterior y se probo la correccion. La UI y un sensor validado siguen
+  pendientes; el monitor solo ve el ultimo snapshot, puede perder lecturas
+  intermedias y Windows no garantiza un tiempo de parada estricto. Ninguna
+  de estas pruebas autoriza hashing, benchmark o carga sostenida. Release:
+  Core 282/282, Desktop 55/55 y CTest 1/1.

@@ -47,17 +47,15 @@ public class WindowsWorkerSessionTests
     public async Task Thermal_guard_stops_worker_at_reduce_threshold_when_work_cannot_be_adjusted()
     {
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
-        var readings = 0;
+        var state = FreshThermalState(65);
 
-        var action = await session.MonitorThermalSafetyAsync(
-            () => new TemperatureReading(
-                Interlocked.Increment(ref readings) > 1 ? 70 : 65,
-                DateTimeOffset.UtcNow,
-                "test sensor"),
-            () => true,
+        var guard = session.MonitorThermalSafetyAsync(
+            state,
             new ThermalPolicy(),
             TimeSpan.FromMilliseconds(25),
-            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
+            CancellationToken.None);
+        state.PublishTemperature(new TemperatureReading(70, DateTimeOffset.UtcNow, "test sensor"));
+        var action = await guard.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Equal(ThermalAction.ReduceWork, action);
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
@@ -69,8 +67,7 @@ public class WindowsWorkerSessionTests
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
 
         var action = await session.MonitorThermalSafetyAsync(
-            () => null,
-            () => true,
+            new ThermalSafetyState(userConsent: true),
             new ThermalPolicy(),
             TimeSpan.FromMilliseconds(25),
             CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
@@ -84,8 +81,7 @@ public class WindowsWorkerSessionTests
     {
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
         var thermalGuard = session.MonitorThermalSafetyAsync(
-            () => new TemperatureReading(65, DateTimeOffset.UtcNow, "test sensor"),
-            () => true,
+            FreshThermalState(65),
             new ThermalPolicy(),
             TimeSpan.FromMilliseconds(100),
             CancellationToken.None);
@@ -108,8 +104,7 @@ public class WindowsWorkerSessionTests
         var interval = invalidPolicy ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromSeconds(3);
 
         await Assert.ThrowsAnyAsync<ArgumentException>(() => session.MonitorThermalSafetyAsync(
-            () => new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"),
-            () => true,
+            FreshThermalState(55),
             policy,
             interval,
             CancellationToken.None));
@@ -122,8 +117,7 @@ public class WindowsWorkerSessionTests
     {
         using var session = await StartWorkerAsync(pipeName => ConnectOnlyScript(pipeName), TimeSpan.FromSeconds(2));
         var thermalGuard = session.MonitorThermalSafetyAsync(
-            () => new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"),
-            () => true,
+            FreshThermalState(55),
             new ThermalPolicy(),
             TimeSpan.FromMilliseconds(100),
             CancellationToken.None);
@@ -137,15 +131,215 @@ public class WindowsWorkerSessionTests
     public async Task Thermal_sensor_exception_stops_the_worker_and_is_reported()
     {
         using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        state.ReportSensorFailure(new InvalidOperationException("Sensor failed."));
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.MonitorThermalSafetyAsync(
-            () => throw new InvalidOperationException("Sensor failed."),
-            () => true,
+            state,
             new ThermalPolicy(),
             TimeSpan.FromMilliseconds(100),
             CancellationToken.None));
 
         Assert.Equal("Sensor failed.", error.Message);
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Thermal_guard_stops_when_sensor_read_blocks_after_a_fresh_sample()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        using var sensorBlocked = new ManualResetEventSlim();
+        using var releaseSensor = new ManualResetEventSlim();
+        var state = new ThermalSafetyState(userConsent: true);
+        var producer = Task.Factory.StartNew(
+            () =>
+            {
+                state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"));
+                sensorBlocked.Set();
+                releaseSensor.Wait();
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        try
+        {
+            Assert.True(sensorBlocked.Wait(TimeSpan.FromSeconds(2)));
+            var guard = session.MonitorThermalSafetyAsync(
+                state,
+                new ThermalPolicy(StaleAfterSeconds: 1),
+                TimeSpan.FromMilliseconds(100),
+                CancellationToken.None);
+            Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+            await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            releaseSensor.Set();
+            await producer.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    [Fact]
+    public async Task Sensor_failure_cannot_be_overwritten_before_the_guard_observes_it()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        state.ReportSensorFailure(new InvalidOperationException("Sensor failed."));
+        Assert.Throws<InvalidOperationException>(() =>
+            state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor")));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(), TimeSpan.FromMilliseconds(25), CancellationToken.None));
+
+        Assert.Equal("Sensor failed.", error.Message);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Missing_sensor_sample_cannot_be_overwritten_before_the_guard_observes_it()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        state.PublishTemperature(null);
+        Assert.Throws<InvalidOperationException>(() =>
+            state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor")));
+
+        var action = await session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(), TimeSpan.FromMilliseconds(25), CancellationToken.None);
+
+        Assert.Equal(ThermalAction.Stop, action);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Canceling_the_thermal_guard_stops_the_worker()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        using var cancellation = new CancellationTokenSource();
+        var guard = session.MonitorThermalSafetyAsync(
+            FreshThermalState(55), new ThermalPolicy(), TimeSpan.FromMilliseconds(25), cancellation.Token);
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Thermal_guard_stops_when_consent_is_revoked()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(), TimeSpan.FromMilliseconds(25), CancellationToken.None);
+
+        state.RevokeConsent();
+
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Repeated_old_sample_cannot_extend_freshness_when_wall_clock_moves_back()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var clock = new AdjustableTimeProvider();
+        var reading = new TemperatureReading(55, clock.GetUtcNow(), "test sensor");
+        var state = new ThermalSafetyState(userConsent: true, clock);
+        state.PublishTemperature(reading);
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(StaleAfterSeconds: 1), TimeSpan.FromMilliseconds(25), CancellationToken.None);
+
+        clock.Advance(TimeSpan.FromMilliseconds(600));
+        clock.SetUtcNow(reading.Timestamp);
+        state.PublishTemperature(reading);
+        await Task.Delay(100);
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task A_new_sample_cannot_hide_a_gap_past_the_freshness_deadline()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var clock = new AdjustableTimeProvider();
+        var state = new ThermalSafetyState(userConsent: true, clock);
+        state.PublishTemperature(new TemperatureReading(55, clock.GetUtcNow(), "test sensor"));
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(StaleAfterSeconds: 1), TimeSpan.FromMilliseconds(500), CancellationToken.None);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1100));
+        state.PublishTemperature(new TemperatureReading(55, clock.GetUtcNow(), "test sensor"));
+
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Freshness_deadline_accounts_for_the_age_at_publication()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var clock = new AdjustableTimeProvider();
+        var initialTime = clock.GetUtcNow();
+        var state = new ThermalSafetyState(userConsent: true, clock);
+        state.PublishTemperature(new TemperatureReading(55, initialTime.AddMilliseconds(-500), "test sensor"));
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(StaleAfterSeconds: 1), TimeSpan.FromMilliseconds(25), CancellationToken.None);
+
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        clock.SetUtcNow(initialTime);
+        await Task.Delay(100);
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task New_fresh_samples_allow_the_guard_to_continue_until_consent_is_revoked()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var state = FreshThermalState(55);
+        var guard = session.MonitorThermalSafetyAsync(
+            state, new ThermalPolicy(StaleAfterSeconds: 1), TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
+        for (var i = 0; i < 6; i++)
+        {
+            await Task.Delay(200);
+            state.PublishTemperature(new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"));
+            Assert.False(guard.IsCompleted);
+        }
+
+        state.RevokeConsent();
+        Assert.Equal(ThermalAction.Stop, await guard.WaitAsync(TimeSpan.FromSeconds(2)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    private static ThermalSafetyState FreshThermalState(double celsius)
+    {
+        var state = new ThermalSafetyState(userConsent: true);
+        state.PublishTemperature(new TemperatureReading(celsius, DateTimeOffset.UtcNow, "test sensor"));
+        return state;
+    }
+
+    private sealed class AdjustableTimeProvider : TimeProvider
+    {
+        private long _utcTicks = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).Ticks;
+        private long _timestamp;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref _timestamp);
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan amount)
+        {
+            Interlocked.Add(ref _timestamp, amount.Ticks);
+            Interlocked.Add(ref _utcTicks, amount.Ticks);
+        }
+
+        public void SetUtcNow(DateTimeOffset value) => Interlocked.Exchange(ref _utcTicks, value.Ticks);
     }
 
     private static Task<WindowsWorkerSession> StartWorkerAsync(

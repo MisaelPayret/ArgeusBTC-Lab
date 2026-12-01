@@ -58,8 +58,12 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   enclavado ante sensor invalido/consentimiento retirado.
 - [x] La sesion supervisada detiene ante cualquier accion distinta de
   `Continue`; sin IPC para ajustar carga, `ReduceWork` tambien para el proceso.
+- [x] Separar el guard del productor termico y probar que una lectura bloqueada
+  caduca y detiene al worker inerte; el reloj de frescura es monotono.
 - [ ] Conectar gate y monitor a la UI con sensor validado; no auto-reanudar
   procesos detenidos.
+- [ ] Asegurar que ninguna observacion termica peligrosa se pierda entre
+  snapshots antes de permitir carga; validar ciclo de vida del productor.
 - [ ] Probar sensor ausente/caducado, AC desconectado, suspension/cierre.
 - [ ] Sin GPU, autostart, bloqueo de suspension ni tuning privilegiado.
 
