@@ -176,6 +176,25 @@ void testBitcoinHeaderSerialization()
                 "ccbbaa99");
 }
 
+void testVersionRollingAppliesOnlyNegotiatedMask()
+{
+    const auto applied = argeus::bitcoin::applyVersionRolling(0xa000f00f, 0x00005000, 0x0000f000);
+    expectTrue("version rolling accepts valid version bits", applied.hasValue());
+    expectTrue("version rolling preserves fixed job bits", applied.version == 0xa000500f);
+
+    const auto clears = argeus::bitcoin::applyVersionRolling(0xa000f00f, 0, 0x0000f000);
+    expectTrue("version rolling can clear negotiated bits", clears.hasValue());
+    expectTrue("version rolling clears only masked bits", clears.version == 0xa000000f);
+
+    const auto fullMask = argeus::bitcoin::applyVersionRolling(0x12345678, 0x87654321, 0xffffffff);
+    expectTrue("full version mask accepts all version bits", fullMask.hasValue());
+    expectTrue("full version mask replaces the full version", fullMask.version == 0x87654321);
+
+    const auto disallowed = argeus::bitcoin::applyVersionRolling(0xa000000f, 0x00015000, 0x0000f000);
+    expectTrue("version rolling rejects bits outside the negotiated mask",
+               disallowed.error == argeus::bitcoin::VersionRollingError::VersionBitsOutsideMask);
+}
+
 void testCoinbaseAssemblyAndMerkleBranches()
 {
     const auto coinbase = argeus::bitcoin::assembleCoinbase(
@@ -564,6 +583,7 @@ int main()
     testDoubleHash();
     testBitcoinGenesisHeader();
     testBitcoinHeaderSerialization();
+    testVersionRollingAppliesOnlyNegotiatedMask();
     testCoinbaseAssemblyAndMerkleBranches();
     testGenesisCoinbaseBuildsGenesisHeader();
     testGenesisHeaderSerializationAndTarget();

@@ -74,6 +74,14 @@ features, and test/build identifiers. It must not synthesize shares or earnings.
 - Coinbase helpers concatenate already-decoded pieces and fold raw digest
   siblings in order. The caller must provide non-witness transaction bytes for
   a txid; transaction parsing and witness stripping are not implemented.
+
+  The native `applyVersionRolling` helper follows BIP 310's
+  `(job_version & ~last_mask) | (version_bits & last_mask)` rule and rejects
+  version bits outside the supplied mask rather than silently clearing them.
+  The caller must supply the latest mask from a successfully negotiated
+  version-rolling extension; the helper does not track connection/job state or
+  construct `mining.submit`.
+
 - The 80-byte Bitcoin header spans two first-hash compression blocks. A
   midstate optimization may cache compression of the fixed first 64 bytes only
   when those exact 64 bytes are unchanged. nTime (bytes 68-71) can change

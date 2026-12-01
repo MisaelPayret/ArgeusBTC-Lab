@@ -250,3 +250,8 @@ su interfaz, antes de distribuir esta integracion:
   conserva texto remoto ni resultados de otras extensiones. Pruebas focalizadas:
   14/14; suite Release: Core 250/250, Desktop 24/24 y build sin advertencias.
   Sin conexion ni mineria.
+- 2026-12-01: helper C++ aplica la formula de version rolling de BIP 310 a una
+  version de job, preserva los bits no negociados y rechaza `version_bits` con
+  bits fuera de la mascara. No valida ni guarda el estado de negociacion y no
+  construye `mining.submit`. Build nativo Release y CTest 1/1 pasan. Sin pool
+  ni mineria.

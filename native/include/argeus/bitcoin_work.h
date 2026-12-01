@@ -25,6 +25,18 @@ struct BlockHeader {
     std::uint32_t nonce;
 };
 
+enum class VersionRollingError {
+    None,
+    VersionBitsOutsideMask,
+};
+
+struct VersionRollingResult {
+    std::uint32_t version{};
+    VersionRollingError error{VersionRollingError::VersionBitsOutsideMask};
+
+    [[nodiscard]] bool hasValue() const noexcept { return error == VersionRollingError::None; }
+};
+
 enum class CompactTargetError {
     None,
     Zero,
@@ -121,6 +133,12 @@ private:
 // Hash fields are supplied in their serialized header byte order; integers are serialized little-endian.
 SerializedHeader serializeHeader(const BlockHeader& header);
 crypto::Digest256 hashHeader(const BlockHeader& header);
+
+// Applies BIP 310 version bits; callers must supply the latest successfully negotiated server mask.
+[[nodiscard]] VersionRollingResult applyVersionRolling(
+    std::uint32_t jobVersion,
+    std::uint32_t versionBits,
+    std::uint32_t serverMask) noexcept;
 
 // Assemble raw transaction bytes; callers must supply non-witness serialization for a txid.
 std::vector<std::uint8_t> assembleCoinbase(

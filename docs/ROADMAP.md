@@ -89,6 +89,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   targets distinct.
 - [x] Allocate thread-safe, non-overlapping nonce ranges; stop at exhaustion
   without wrapping.
+- [x] Apply BIP 310 version bits to a job version and reject bits outside the
+  supplied negotiated mask.
 - [ ] Choose a pool only after documenting its minimum difficulty, worker
   credentials, TLS, payout policy, and CPU-miner terms.
 - [ ] Implement only the negotiated protocol subset and safe reconnect.

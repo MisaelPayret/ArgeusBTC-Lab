@@ -34,6 +34,20 @@ crypto::Digest256 hashHeader(const BlockHeader& header)
     return crypto::sha256d(bytes.data(), bytes.size());
 }
 
+VersionRollingResult applyVersionRolling(
+    std::uint32_t jobVersion,
+    std::uint32_t versionBits,
+    std::uint32_t serverMask) noexcept
+{
+    if ((versionBits & ~serverMask) != 0)
+    {
+        return {0, VersionRollingError::VersionBitsOutsideMask};
+    }
+
+    const auto version = (jobVersion & ~serverMask) | (versionBits & serverMask);
+    return {version, VersionRollingError::None};
+}
+
 std::vector<std::uint8_t> assembleCoinbase(
     const std::vector<std::uint8_t>& prefix,
     const std::vector<std::uint8_t>& extranonce1,
