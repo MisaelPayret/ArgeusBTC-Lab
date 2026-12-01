@@ -1,0 +1,218 @@
+# DHE Development Progress — Windows
+
+Last updated: 2026-12-01
+
+## Current state
+
+- Fuente original en [Prompt.md](Prompt.md); documentos actualizados para
+  Windows por eleccion del usuario. No se modifico la fuente historica.
+- Objetivo: Bitcoin SHA-256d local. Meta 1 TH/s aspiracional, no demostrada.
+- Fase 1 (interfaz) lista: app WPF .NET 10 `ArgeusBTCLab.exe` navegable.
+  El nucleo nativo calcula SHA-256/SHA-256d para buffers, pero no busca nonces
+  ni cuenta hashes mineros; sigue sin existir un motor conectado a la app.
+- Modo "Datos simulados" solo para revisar el diseno: rotulado SIMULADO,
+  banda de aviso, nunca se guarda.
+- Hardware observado anteriormente: Ryzen 7 7730U, 8C/16T, 32 GiB instalados,
+  Radeon integrada; CPUID SHA y runtime AVX2 reportados, sin benchmark.
+- .NET SDK 10.0.404 instalado localmente en `.tools\dotnet` (sin cambios
+  globales); CMake 4.4.4 y Visual Studio Build Tools 2022 (17.14.45, MSVC
+  19.44.35230 x64) instalados. Alimentacion AC consultada por API nativa de
+  Windows; el sensor validado para carga y el supervisor siguen pendientes.
+- Hay lectura visual de temperatura siempre activa, independiente de la sesion:
+  HWiNFO (die) si publica memoria compartida y, si no, la zona ACPI `\_TZ.THRM`
+  (aproximada, ~8 s, verificada en este equipo: 74-77 C en reposo). La lectura
+  HWiNFO sigue sin comprobarse: requiere elevacion y memoria compartida. No ejecutar
+  carga sin validar sensor/supervisor; no hubo benchmark ni prueba de estres.
+- Potencia medida no disponible.
+- La dificultad Stratum puede convertirse offline en un share target exacto
+  usando una referencia explicita; aun no esta integrada a una sesion de pool.
+- No pool was selected or contacted. There are no accepted shares, account
+  balances, or payments to report.
+
+## Phase checklist
+
+| Phase | State | Evidence / blocker |
+|---|---|---|
+| Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
+| Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; gates de sensor/supervisor pendientes |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 137 tests de Core y 24 de Desktop pasan |
+| Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
+| Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
+| CPU telemetry and supervisor | Partial, visual only | Lector HWiNFO + respaldo ACPI (verificado) implementados; lectura en el equipo, licencia de integracion para distribuir, sensor para carga y Job Object pendientes |
+| SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
+| Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
+| Smart controller and WPF | Not started | Perfiles, latencias y limites no implementados |
+| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit provisto, rangos concurrentes, snapshots decodificados y parser/framing offline; sin contexto de dificultad ni nonce search |
+| Stratum V1 | Partial | Framing, parsers y conversion exacta de dificultad a share target offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
+| Rewards and payment verification | Not started | No pool/source configured |
+| Notebook sustained validation | Not started | Ninguna medicion de carga/energia/temperatura |
+| Windows release | Preview | Publicacion actual en `%LOCALAPPDATA%\Programs\Argeus BTC Lab Sensors` (destino de `publish.ps1`) y acceso directo actualizado |
+| Meta 1 TH/s | Not demonstrated | Sin hashrate local ni brecha medida; no capacidad prometida |
+| Android APK | Out of current scope | Ruta anterior no completada; Windows elegido |
+
+## Facts and unverified assumptions
+
+- 1 TH/s significa 10^12 candidatos locales distintos/s, sin remoto/ASIC
+  ni otra moneda. No hay evidencia de metodo viable para este hardware.
+- Precomputacion, SHA x86 y SIMD tienen antecedentes; DHE-W es hipotesis de
+  integracion, no invento demostrado ni "el mas optimizado del mundo".
+- A pool with a suitably low share difficulty has not been identified.
+- Ni rendimiento ni potencia se midieron; los calculos de
+  [DESKTOP_FEASIBILITY.md](DESKTOP_FEASIBILITY.md) son escenarios historicos,
+  no benchmarks ni garantia de beneficio.
+
+## Next actions
+
+1. Parsear los mensajes negociados restantes y validar transacciones/coinbase
+   sin witness y expected `nBits` desde contexto de cadena. La convencion de
+   dificultad se comprobara con el pool elegido antes de conectar.
+2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y
+   probar supervisor, AC, heartbeat, stop y sensor ausente.
+3. Medir baseline seguro y kernels existentes; despues optimizaciones x86.
+4. Integrar framing en una conexion con TLS, limites y timeouts solo despues
+   de validar sensor/supervisor. Antes de elegir pool o pedir una direccion
+   publica, comprobar compatibilidad, dificultad minima, TLS, comisiones y
+   politica de pagos.
+
+## Temperatura de CPU para consulta
+
+Sin configurar nada, Argeus muestra la zona termica ACPI de Windows rotulada
+«Aproximada» (fuente `ACPI · \_TZ.THRM`). Para leer el nucleo (Tctl):
+
+1. Abrir HWiNFO64 y aceptar la solicitud de Windows solo si se confia en el
+   programa. Entrar en **Sensors-only** y comprobar que la fila de CPU se
+   actualiza en grados Celsius.
+2. En la configuracion de HWiNFO activar **Shared Memory Support**. Mantener
+   HWiNFO abierto y usar un intervalo de actualizacion menor a 5 segundos.
+3. Abrir Argeus BTC Lab con **Datos simulados** desactivado. El panel y la
+   barra lateral muestran la lectura aunque la sesion este detenida; el panel
+   identifica la fila de origen y su hora. Si la fuente se pierde, la lectura
+   y su historial se borran en lugar de mostrar un valor antiguo.
+4. Si aparece «sin lectura», comprobar que HWiNFO esta abierto, que la memoria
+   compartida sigue activada, que la unidad sea °C y que exista una fila de CPU
+   compatible. La version gratuita desactiva esa funcion tras 12 horas y exige
+   reactivarla manualmente; consultar los terminos del proveedor para cada uso.
+
+Esta lectura es solo informativa y no valida ni habilita carga. La integracion
+usa `Hwinfo.SharedMemory.Net` 4.0.0 (MIT), sin instalar controladores ni elevar
+Argeus. HWiNFO es software separado; revisar sus condiciones, incluidas las de
+su interfaz, antes de distribuir esta integracion:
+[licencias](https://www.hwinfo.com/licenses/) y
+[condiciones de interfaz](https://www.hwinfo.com/forum/threads/shared-memory-support.18/).
+
+## Registro de esta revision
+
+- 2026-11-29: migracion documental a Windows autorizada por el usuario.
+  Corregidos Stratum Bitcoin y dependencia nTime/midstate. Conservados
+  [Prompt.md](Prompt.md) y la evaluacion historica.
+- Verificacion realizada: calculos de magnitud con Node.js; no hashing,
+  conexiones Stratum, instalaciones ni cambios de energia. La revision
+  documental no marca hechas las tareas de implementacion.
+- 2026-11-30: fase 1 de interfaz. Solucion `ArgeusBTC.slnx` (Core, Desktop,
+  tests). Build sin advertencias, `dotnet test` 29/29, capturas revisadas en
+  modo normal y simulado, publicacion framework-dependent win-x64 y acceso
+  directo verificado. Sin carga de CPU sostenida.
+- 2026-11-30: Economia usa tarifas UTE (`Core\Economics\UteTariffs.cs`):
+  precio marginal por kWh del minero (sin cargo fijo ni potencia), escalones
+  segun consumo base del hogar, franjas valle/llano/punta y comparacion de
+  tarifas. Supuestos: IVA 22 %, cotizacion UYU/USD editable (40), sin feriados.
+  `dotnet test` 34/34.
+- 2026-11-30: Terminal en vivo y pagina Ganancias. `Core\Economics\EarningsLedger.cs`
+  acumula hashes, sats esperados, sats por shares (equivalente PPS), kWh y neto;
+  `Core\Wallet\BitcoinAddress.cs` valida Base58Check y bech32/bech32m y rechaza
+  claves privadas, WIF, xprv y frases semilla. La direccion publica se guarda en
+  `%LOCALAPPDATA%\ArgeusBTC\wallet.json`. Etapas Acreditado/Pagado/En wallet
+  quedan "no conectado" hasta `IPayoutTracker` real (fases 5-6). El neto es
+  negativo en CPU: la energia cuesta ~5x10^5 veces el ingreso esperado.
+  `dotnet test` 49/49; capturas revisadas.
+- 2026-11-30: Interruptor global "Contar costo de la luz" (Economia y Ganancias),
+  persistido en `%LOCALAPPDATA%\ArgeusBTC\preferences.json`. Apagado: los kWh se siguen
+  midiendo (`EarningsLedger.UncountedKwh`) pero el neto es solo bruto; el punto de
+  equilibrio muestra "no aplica" y las sesiones con luz no (toda) contada llevan "*".
+  La terminal registra el cambio. `dotnet test` 50/50; capturas revisadas.
+- 2026-11-30: preflight del siguiente hito. .NET 10.0.404 disponible, pero no se
+  encontraron MSVC ni zonas termicas ACPI via WMI. CMake 4.4.4 y Build Tools
+  2022 17.14.45 se instalaron desde winget; `cl` 19.44.35230 x64 y CMake se
+  verificaron. SHA256 del instalador Build Tools verificado por winget:
+  `310c13b8238876afb4e823a91112230ee2d2c5a45c431d4062af7aadedff9c4c`.
+  Se agrego `WindowsPowerStatusProvider` basado en `GetSystemPowerStatus`;
+  la lectura puntual fue AC conectado y el estado desconocido sigue bloqueando.
+  No se instalo software/driver de sensores ni se ejecuto carga. El sensor CPU
+  validado y el Job Object/heartbeat siguen pendientes; no hay benchmark ni mineria.
+  Build WPF: 0 warnings/0 errors; `dotnet test` 50/50. Panel verificado: AC no
+  bloquea, mientras motor, supervisor, sensor y consentimiento mantienen el stop.
+  Publicada y abierta la vista previa actualizada.
+- 2026-11-30: lector informativo de temperatura CPU HWiNFO con muestreo en
+  segundo plano, identidad/unidad/frescura y modo ausente explicito. No sustituye
+  el proveedor de seguridad, que sigue sin validar. El lector empaquetado
+  `Hwinfo.SharedMemory.Net` 4.0.0 tiene SHA-256 del paquete NuGet
+  `9A2C6FB89756D3E0ECB0A8BC6E8B704CD44270FFFEEDE87A6F70305FF1D32DAD`.
+  La lectura fisica sigue pendiente: HWiNFO instalado exige elevacion y
+  configuracion manual; no se instalaron drivers ni se solicito elevacion.
+  Pruebas: 50 de Core y 21 de Desktop aprobadas; ausencia y simulacion
+  verificadas en la interfaz. Publicacion local y acceso directo actualizados
+  sin cerrar ni sobrescribir la instancia anterior que estaba abierta.
+- 2026-11-30: respaldo ACPI para la temperatura de consulta (DHE-015).
+  `AcpiThermalZoneMonitor` lee el contador PDH `Thermal Zone Information` por
+  P/Invoke (sin driver, elevacion ni paquetes nuevos) y `CpuTemperatureMonitor`
+  prioriza HWiNFO. Verificado en el equipo: 74,1 C desde `\_TZ.THRM` con
+  HWiNFO abierto pero sin memoria compartida; la compuerta termica sigue
+  bloqueando. Pruebas: 50 de Core y 24 de Desktop aprobadas. Publicado en
+  `Argeus BTC Lab Sensors`; la instancia anterior abierta no se cerro.
+- 2026-11-30: referencia nativa C++17 escalar de SHA-256/SHA-256d, aislada de
+  la UI y sin busqueda de nonces. MSVC 19.44/CMake Release y CTest pasan
+  vectores NIST, padding en limites 55/56 y bloques, entradas multibloque,
+  SHA-256d y hash génesis de Bitcoin; fixtures contrastados con CPython
+  `hashlib`. No benchmark ni carga sostenida. Comandos:
+  `cmake -S native -B build/native -G "Visual Studio 17 2022" -A x64`;
+  `cmake --build build/native --config Release`;
+  `ctest --test-dir build/native -C Release --output-on-failure`.
+- 2026-11-30: procesamiento offline de cabecera Bitcoin parcial en
+  `native/src/bitcoin_work.cpp`: serializacion de 80 bytes, SHA-256d, `nBits`
+  compacto a target positivo de 256 bits y comparacion con orden numerico
+  Bitcoin. Rechaza target cero, negativo y overflow; fixtures de endianness y
+  genesis pasan. No aplica pow limit de red ni procesa coinbase/merkle/jobs.
+  CTest Release: 1/1; sin conexion, nonce search ni carga.
+- 2026-11-30: ensamblaje offline de partes de coinbase y plegado de ramas
+  Merkle en orden de bytes SHA-256d. Se verifico el coinbase del genesis hasta
+  su cabecera y el orden de ramas con fixtures independientes de `hashlib`.
+  La entrada del txid debe excluir witness; los helpers no validan
+  transacciones, longitudes de extranonce, limites ni mensajes de pool.
+- 2026-11-30: validacion de target compacto contra un powLimit explicito
+  (sin asumir red) y `NonceRangeAllocator` thread-safe de intervalos
+  semiabiertos. Pruebas cubren igualdad/limite, targets invalidos, nonce
+  final `0xffffffff`, agotamiento y 400 asignaciones concurrentes sin
+  solapamiento. CTest 1/1; .NET 74/74. Sin busqueda, pool ni carga.
+- 2026-11-30: validador de snapshots de trabajo Stratum ya decodificados.
+  Rechaza job ID vacio/grande, extranonces fuera de limites, demasiadas ramas,
+  coinbase agregada excesiva, target de red invalido o sobre powLimit, target de
+  share cero y politicas invalidas. Las sumas se validan por resta antes de
+  incrementar, sin overflow. CTest Release 1/1; .NET regression 74/74.
+  El validador C++ no parsea JSON, no limita asignaciones previas del parser,
+  no interpreta transacciones ni verifica dificultad contextual; no hay pool,
+  busqueda o carga habilitados.
+- 2026-11-30: parser C# offline para un documento UTF-8 `mining.notify`.
+  Rechaza documentos sobre 64 KiB por defecto antes de parsear JSON, profundidad
+  excesiva, forma incorrecta, campos repetidos/desconocidos, job IDs fuera de
+  limite, hexadecimal invalido, coinbase prefix/suffix agregados excesivos y
+  ramas Merkle por encima del limite. Preserva el texto hexadecimal recibido,
+  sin convertir endianess. Sin framing de socket, negociacion ni conexion a
+  pool. Suite completa: Core 59/59 y Desktop 24/24.
+- 2026-12-01: lector offline de mensajes por lineas sobre `Stream`, con buffer
+  fijo de hasta limite + 2 bytes para LF/CRLF (64 KiB por defecto; maximo 1 MiB).
+  Separa mensajes fragmentados, preserva bytes UTF-8, reporta fin de stream,
+  longitud excesiva, linea vacia o truncada, y no reutiliza el lector despues
+  de un error o cancelacion durante I/O. Tambien se corrigio la propagacion de
+  excepciones por UTF-8 invalido o escapes Unicode incompletos en el parser:
+  ahora devuelve `InvalidJson`. Pruebas focalizadas Stratum: 33/33; suite
+  Release: Core 83/83 y Desktop 24/24. Sin socket, cuenta de pool, wallet,
+  benchmark ni mineria nuevos.
+- 2026-12-01: parsers offline de `mining.set_extranonce` (hex validado y
+  tamanos limitados) y `mining.set_difficulty` (numero JSON positivo preservado
+  exactamente). No derivan share target ni se conectan a un pool. Release:
+  Core 105/105 y Desktop 24/24.
+- 2026-12-01: calculo offline de share target desde difficulty decimal exacta
+  y referencia explicita; rechaza entradas fuera de limite y targets cero o de
+  mas de 256 bits. Pruebas focalizadas 32/32; 3.500 casos comparados con
+  aritmetica racional independiente; Release: Core 137/137, Desktop 24/24 y
+  build sin advertencias. Sin pool, hashrate medido ni mineria.

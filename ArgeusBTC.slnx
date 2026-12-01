@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ArgeusBTC.Core/ArgeusBTC.Core.csproj" />
+    <Project Path="src/ArgeusBTC.Desktop/ArgeusBTC.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ArgeusBTC.Core.Tests/ArgeusBTC.Core.Tests.csproj" />
+    <Project Path="tests\ArgeusBTC.Desktop.Tests\ArgeusBTC.Desktop.Tests.csproj" />
+  </Folder>
+</Solution>
