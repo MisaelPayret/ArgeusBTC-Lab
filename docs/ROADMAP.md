@@ -83,7 +83,9 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   extranonces; reject malformed transaction structure before job use.
 - [x] Parse matched boolean JSON-RPC responses offline without conflating
   `false` results, pool errors or payment status.
-- [ ] Parse remaining negotiated messages; check remaining coinbase rules and
+- [x] Validate BIP 34 coinbase height with an explicit nonzero expected height;
+  leave activation and chain context to the caller.
+- [ ] Parse remaining negotiated messages, check other coinbase rules, and
   integrate transaction checks into job preparation.
 - [ ] Integrate framing with a timed, validated TLS connection.
 - [x] Enforce a decoded target against an explicit proof-of-work limit.

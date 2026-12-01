@@ -225,8 +225,13 @@ The generic validator does not interpret scripts, amounts or previous outputs.
 `ValidateCoinbase` additionally requires exactly one input, a zero hash with
 index `0xffffffff`, and a 2-to-100-byte coinbase script, as checked by
 [Bitcoin Core](https://github.com/bitcoin/bitcoin/blob/master/src/consensus/tx_check.cpp).
-It does not check the block height, outputs, witness or all consensus rules.
-Neither validator is connected to job preparation. Compare
+`ValidateCoinbaseHeight` optionally checks the BIP 34 height item against an
+explicit nonzero expected height. It handles the `OP_1..OP_16` encoding for
+heights 1-16 and minimally encoded little-endian script numbers above 16, per
+[BIP 34](https://github.com/bitcoin/bips/blob/master/bip-0034.mediawiki).
+The caller must know that BIP 34 is active for the selected chain and height;
+the function does not determine activation or validate outputs, witness, or
+all consensus rules. Neither validator is connected to job preparation. Compare
 [Bitcoin's transaction format](https://developer.bitcoin.org/reference/transactions.html#raw-transaction-format)
 and Bitcoin Core's [CompactSize reader](https://github.com/bitcoin/bitcoin/blob/master/src/serialize.h)
 for serialization details.

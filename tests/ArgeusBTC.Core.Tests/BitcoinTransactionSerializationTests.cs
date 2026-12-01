@@ -32,6 +32,59 @@ public class BitcoinTransactionSerializationTests
     }
 
     [Fact]
+    public void Validates_BIP34_coinbase_height_with_minimal_script_encoding()
+    {
+        var height227931 = CoinbaseWithScriptSig([0x03, 0x5b, 0x7a, 0x03, 0x00]);
+        var height1 = CoinbaseWithScriptSig([0x51, 0x00]);
+        var height16 = CoinbaseWithScriptSig([0x60, 0x00]);
+
+        Assert.True(BitcoinTransactionSerialization.ValidateCoinbaseHeight(height227931, 227_931).IsValid);
+        Assert.True(BitcoinTransactionSerialization.ValidateCoinbaseHeight(height1, 1).IsValid);
+        Assert.True(BitcoinTransactionSerialization.ValidateCoinbaseHeight(height16, 16).IsValid);
+    }
+
+    [Theory]
+    [InlineData(127u, "017f00")]
+    [InlineData(128u, "02800000")]
+    [InlineData(255u, "02ff0000")]
+    [InlineData(256u, "02000100")]
+    [InlineData(0x80000000u, "05000000800000")]
+    [InlineData(uint.MaxValue, "05ffffffff0000")]
+    public void Validates_minimal_BIP34_script_number_sign_and_size_boundaries(uint height, string scriptHex)
+    {
+        var transaction = CoinbaseWithScriptSig(Convert.FromHexString(scriptHex));
+
+        Assert.True(BitcoinTransactionSerialization.ValidateCoinbaseHeight(transaction, height).IsValid);
+    }
+
+    [Fact]
+    public void Rejects_coinbase_height_mismatch_and_nonminimal_encoding()
+    {
+        var height227931 = CoinbaseWithScriptSig([0x03, 0x5b, 0x7a, 0x03, 0x00]);
+        var nonminimalHeight = CoinbaseWithScriptSig([0x04, 0x5b, 0x7a, 0x03, 0x00, 0x00]);
+        var nonminimalSmallHeight = CoinbaseWithScriptSig([0x01, 0x01]);
+
+        Assert.Equal(BitcoinTransactionSerializationError.CoinbaseHeightMismatch,
+            BitcoinTransactionSerialization.ValidateCoinbaseHeight(height227931, 227_932).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.InvalidCoinbaseHeightEncoding,
+            BitcoinTransactionSerialization.ValidateCoinbaseHeight(nonminimalHeight, 227_931).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.InvalidCoinbaseHeightEncoding,
+            BitcoinTransactionSerialization.ValidateCoinbaseHeight(nonminimalSmallHeight, 1).Error);
+    }
+
+    [Fact]
+    public void Rejects_truncated_BIP34_height_and_does_not_apply_to_genesis()
+    {
+        var truncatedHeight = CoinbaseWithScriptSig([0x03, 0x5b, 0x00]);
+        var validHeight = CoinbaseWithScriptSig([0x03, 0x5b, 0x7a, 0x03, 0x00]);
+
+        Assert.Equal(BitcoinTransactionSerializationError.InvalidCoinbaseHeightEncoding,
+            BitcoinTransactionSerialization.ValidateCoinbaseHeight(truncatedHeight, 227_931).Error);
+        Assert.Equal(BitcoinTransactionSerializationError.CoinbaseHeightNotApplicable,
+            BitcoinTransactionSerialization.ValidateCoinbaseHeight(validHeight, 0).Error);
+    }
+
+    [Fact]
     public void Coinbase_requires_exactly_one_null_outpoint()
     {
         var genesis = Convert.FromHexString(GenesisCoinbase);
@@ -204,4 +257,9 @@ public class BitcoinTransactionSerializationTests
 
     private static byte[] MinimalTransaction() =>
         Convert.FromHexString("0100000001" + new string('0', 72) + "00ffffffff01" + new string('0', 16) + "0000000000");
+
+    private static byte[] CoinbaseWithScriptSig(byte[] script) =>
+        Convert.FromHexString(
+            "0100000001" + new string('0', 64) + "ffffffff" + script.Length.ToString("x2") +
+            Convert.ToHexString(script) + "ffffffff01" + new string('0', 16) + "0000000000");
 }

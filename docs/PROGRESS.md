@@ -63,10 +63,11 @@ Last updated: 2026-12-01
 
 ## Next actions
 
-1. Parsear los mensajes negociados restantes, comprobar reglas pendientes de
-   coinbase y conectar la preparacion completa del job; validar expected
-   `nBits` desde contexto de cadena. La convencion de dificultad se comprobara
-   con el pool elegido antes de conectar.
+1. Parsear mensajes restantes, comprobar otras reglas de coinbase e integrar
+   la preparacion completa del job; validar `nBits` esperado desde contexto de
+   cadena. La comprobacion BIP 34 requiere que el caller suministre altura y
+   estado de activacion. La convencion de dificultad se verificara con el pool
+   elegido antes de conectar.
 2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y
    probar supervisor, AC, heartbeat, stop y sensor ausente.
 3. Medir baseline seguro y kernels existentes; despues optimizaciones x86.
@@ -260,3 +261,8 @@ su interfaz, antes de distribuir esta integracion:
   texto de host inseguro y JSON/Unicode invalido. La futura conexion sigue
   obligada a aplicar allowlist/confirmacion y TLS. Pruebas focalizadas: 16/16;
   suite Release: Core 266/266 y Desktop 24/24. Sin conexion ni mineria.
+- 2026-12-01: validador opcional de altura BIP 34 compara la primera operacion
+  del script coinbase con una altura explicita, incluyendo OP_1..OP_16, numeros
+  little-endian minimos, bit de signo y altura genesis no aplicable. No decide
+  activacion de consenso ni se integra al job. Pruebas focalizadas: 31/31;
+  suite Release: Core 275/275 y Desktop 24/24.

@@ -21,6 +21,9 @@ public enum BitcoinTransactionSerializationError
     TrailingBytes,
     NotCoinbase,
     CoinbaseScriptSizeOutOfRange,
+    CoinbaseHeightNotApplicable,
+    InvalidCoinbaseHeightEncoding,
+    CoinbaseHeightMismatch,
 }
 
 public sealed record BitcoinTransactionSerializationResult(
@@ -69,6 +72,58 @@ public static class BitcoinTransactionSerialization
         {
             return Failure(BitcoinTransactionSerializationError.CoinbaseScriptSizeOutOfRange);
         }
+        return result;
+    }
+
+    /// <summary>
+    /// Validates the BIP 34 height item. Call only when that rule is active for the supplied block height.
+    /// </summary>
+    public static BitcoinTransactionSerializationResult ValidateCoinbaseHeight(
+        ReadOnlySpan<byte> transaction,
+        uint expectedHeight,
+        BitcoinTransactionSerializationLimits? limits = null)
+    {
+        var result = ValidateCoinbase(transaction, limits);
+        if (!result.IsValid)
+        {
+            return result;
+        }
+        if (expectedHeight == 0)
+        {
+            return Failure(BitcoinTransactionSerializationError.CoinbaseHeightNotApplicable);
+        }
+
+        var script = transaction.Slice(42, transaction[41]);
+        if (expectedHeight <= 16)
+        {
+            var expectedOpcode = (byte)(0x50 + expectedHeight);
+            return script[0] == expectedOpcode
+                ? result
+                : Failure(BitcoinTransactionSerializationError.InvalidCoinbaseHeightEncoding);
+        }
+
+        Span<byte> expectedNumber = stackalloc byte[5];
+        var remainingHeight = expectedHeight;
+        var numberLength = 0;
+        while (remainingHeight != 0)
+        {
+            expectedNumber[numberLength++] = (byte)remainingHeight;
+            remainingHeight >>= 8;
+        }
+        if ((expectedNumber[numberLength - 1] & 0x80) != 0)
+        {
+            expectedNumber[numberLength++] = 0;
+        }
+
+        if (script[0] != numberLength || script.Length < numberLength + 1)
+        {
+            return Failure(BitcoinTransactionSerializationError.InvalidCoinbaseHeightEncoding);
+        }
+        if (!script.Slice(1, numberLength).SequenceEqual(expectedNumber[..numberLength]))
+        {
+            return Failure(BitcoinTransactionSerializationError.CoinbaseHeightMismatch);
+        }
+
         return result;
     }
 
