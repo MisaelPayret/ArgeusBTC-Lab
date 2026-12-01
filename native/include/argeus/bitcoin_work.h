@@ -3,6 +3,7 @@
 #include "argeus/sha256.h"
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -72,6 +73,21 @@ struct NonceRange {
     std::uint64_t endExclusive;
 };
 
+struct NonceCandidate {
+    std::uint32_t nonce;
+    crypto::Digest256 hash;
+};
+
+struct NonceSearchResult {
+    std::uint64_t hashesComputed{};
+    std::uint64_t nextNonce{};
+    std::optional<NonceCandidate> candidate;
+    bool rangeExhausted{};
+    bool cancelled{};
+};
+
+inline constexpr std::uint64_t MaxNonceSearchBatchSize = 4096;
+
 struct StratumJobTemplate {
     std::string jobId;
     std::uint32_t version{};
@@ -129,6 +145,14 @@ private:
     std::uint64_t next_;
     std::uint64_t end_;
 };
+
+// Searches a bounded portion of a validated immutable header snapshot.
+[[nodiscard]] NonceSearchResult searchNonceRange(
+    const BlockHeader& header,
+    const NonceRange& range,
+    const Target256& target,
+    std::uint64_t maxHashes,
+    const std::atomic_bool& cancellation);
 
 // Hash fields are supplied in their serialized header byte order; integers are serialized little-endian.
 SerializedHeader serializeHeader(const BlockHeader& header);

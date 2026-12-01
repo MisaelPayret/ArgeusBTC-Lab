@@ -1,10 +1,10 @@
 # DHE Architecture — Windows x64
 
 Revision: 2026-12-01. Arquitectura vigente para esta notebook. Existe una
-referencia portable C++17 de SHA-256/SHA-256d con vectores conocidos y un worker
-WPF de heartbeat para validar supervision; aun no hay busqueda de nonces ni
-mineria. Bitcoin SHA-256d exclusivamente; 1 TH/s es una meta abierta, no una
-propiedad de esta arquitectura.
+referencia portable C++17 de SHA-256/SHA-256d con vectores conocidos y busqueda
+de nonce acotada, ademas de un worker WPF de heartbeat para validar supervision.
+Aun no hay worker de hashing ni mineria. Bitcoin SHA-256d exclusivamente;
+1 TH/s es una meta abierta, no una propiedad de esta arquitectura.
 
 ## Module boundaries
 
@@ -53,8 +53,8 @@ features, and test/build identifiers. It must not synthesize shares or earnings.
 
 - `native/` now contains a portable scalar C++17 SHA-256/SHA-256d reference
   using fixed-width unsigned 32-bit words and explicit big-endian byte helpers.
-  Build and test it separately from WPF with CMake/CTest; it is not connected
-  to the UI or a mining loop.
+  Build and test it separately from WPF with CMake/CTest; bounded nonce search
+  is available but is not connected to the UI or a mining loop.
 - Expose one unambiguous digest byte convention and separate Bitcoin's
   serialized header order, integer encoding, and human-facing hash hex.
 - SHA-256 accepts arbitrary byte strings and implements padding and 64-bit bit
@@ -73,6 +73,10 @@ features, and test/build identifiers. It must not synthesize shares or earnings.
   semantics, or derive expected difficulty from chain context.
   `NonceRangeAllocator` issues thread-safe half-open ranges without wrapping;
   create a fresh allocator per immutable job generation.
+  `searchNonceRange` checks each nonce against a nonzero big-endian target,
+  observes atomic cancellation, and caps each call at 4096 hashes. It returns
+  the next untested nonce and at most one candidate; it does not validate or
+  submit shares, and no benchmark or UI worker uses it yet.
 - Coinbase helpers concatenate already-decoded pieces and fold raw digest
   siblings in order. The caller must provide non-witness transaction bytes for
   a txid; transaction parsing and witness stripping are not implemented.

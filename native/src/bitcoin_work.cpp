@@ -104,6 +104,54 @@ std::optional<NonceRange> NonceRangeAllocator::allocate(std::uint64_t count)
     return range;
 }
 
+NonceSearchResult searchNonceRange(
+    const BlockHeader& header,
+    const NonceRange& range,
+    const Target256& target,
+    std::uint64_t maxHashes,
+    const std::atomic_bool& cancellation)
+{
+    const auto first = static_cast<std::uint64_t>(range.firstInclusive);
+    if (range.endExclusive > NonceSpaceSize || first > range.endExclusive)
+    {
+        throw std::invalid_argument("Nonce search range must fit the 32-bit nonce space");
+    }
+    if (maxHashes == 0 || maxHashes > MaxNonceSearchBatchSize)
+    {
+        throw std::invalid_argument("Nonce search batch must be between 1 and the configured maximum");
+    }
+    if (std::all_of(target.begin(), target.end(), [](std::uint8_t byte) { return byte == 0; }))
+    {
+        throw std::invalid_argument("Nonce search target must be non-zero");
+    }
+
+    NonceSearchResult result{};
+    result.nextNonce = first;
+    const auto batchEnd = std::min(range.endExclusive, first + maxHashes);
+    auto candidateHeader = header;
+    while (result.nextNonce < batchEnd)
+    {
+        if (cancellation.load(std::memory_order_relaxed))
+        {
+            result.cancelled = true;
+            break;
+        }
+
+        candidateHeader.nonce = static_cast<std::uint32_t>(result.nextNonce);
+        const auto hash = hashHeader(candidateHeader);
+        ++result.hashesComputed;
+        ++result.nextNonce;
+        if (meetsTarget(hash, target))
+        {
+            result.candidate = NonceCandidate{candidateHeader.nonce, hash};
+            break;
+        }
+    }
+
+    result.rangeExhausted = result.nextNonce == range.endExclusive;
+    return result;
+}
+
 CompactTargetResult decodeCompactTarget(std::uint32_t compact) noexcept
 {
     const auto exponent = static_cast<unsigned int>(compact >> 24);

@@ -8,9 +8,9 @@ Last updated: 2026-12-01
   Windows por eleccion del usuario. No se modifico la fuente historica.
 - Objetivo: Bitcoin SHA-256d local. Meta 1 TH/s aspiracional, no demostrada.
 - Fase 1 (interfaz) lista: app WPF .NET 10 `ArgeusBTCLab.exe` navegable.
-  El nucleo nativo calcula SHA-256/SHA-256d para buffers, pero no busca nonces
-  ni cuenta hashes mineros; sigue sin existir un worker de hashing conectado
-  al controlador.
+  El nucleo nativo calcula SHA-256/SHA-256d y ya tiene una busqueda escalar
+  acotada por lotes; no existe un worker de hashing conectado al controlador
+  ni un hashrate medido.
 - Modo "Datos simulados" solo para revisar el diseno: rotulado SIMULADO,
   banda de aviso, nunca se guarda.
 - Hardware observado anteriormente: Ryzen 7 7730U, 8C/16T, 32 GiB instalados,
@@ -36,14 +36,14 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; falta validar el sensor para autorizar carga |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 39 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 42 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
-| SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
+| SHA-256d native core | Bounded search implemented | SHA-256d C++17 escalar y busqueda cancelable en lotes de hasta 4096 nonces; CMake + CTest pasan. Sin benchmark ni integracion con worker |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
 | Smart controller and WPF | Partial | La sesion supervisada ahora detiene el proceso ante reducir/pausar/stop; API aun sin conectar a la UI o sensor validado, sin ajuste de carga ni perfiles medidos |
-| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni nonce search |
+| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, busqueda nonce, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni protocolo de jobs |
 | Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
 | Notebook sustained validation | Not started | Ninguna medicion de carga/energia/temperatura |
@@ -307,3 +307,8 @@ su interfaz, antes de distribuir esta integracion:
   focalizadas: Desktop 6/6. El monitor no esta conectado a la UI ni autoriza
   usar la lectura ACPI/HWiNFO actual para carga; sensor y validacion real siguen
   pendientes. Sin hashing ni carga.
+- 2026-12-01: el nucleo C++ agrega busqueda SHA-256d de nonce sobre rangos
+  half-open, con target big-endian, cancelacion por hash y lotes limitados a
+  4096 candidatos. Devuelve hashes calculados, siguiente nonce y como maximo
+  un candidato; no declara shares aceptadas. CTest Release pasa. Sin benchmark,
+  worker conectado, red ni carga sostenida.

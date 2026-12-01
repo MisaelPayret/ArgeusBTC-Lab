@@ -2,6 +2,7 @@
 #include "argeus/sha256.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <iostream>
 #include <mutex>
@@ -19,7 +20,9 @@ using argeus::bitcoin::CompactTargetError;
 using argeus::bitcoin::JobValidationError;
 using argeus::bitcoin::JobValidationLimits;
 using argeus::bitcoin::NetworkTargetError;
+using argeus::bitcoin::NonceRange;
 using argeus::bitcoin::NonceRangeAllocator;
+using argeus::bitcoin::MaxNonceSearchBatchSize;
 using argeus::bitcoin::StratumJobTemplate;
 using argeus::bitcoin::Target256;
 
@@ -45,6 +48,26 @@ Digest256 digestFromHex(const std::string& value)
     Digest256 digest{};
     std::copy(bytes.begin(), bytes.end(), digest.begin());
     return digest;
+}
+
+Target256 targetFromDigest(const Digest256& digest)
+{
+    Target256 target{};
+    std::reverse_copy(digest.begin(), digest.end(), target.begin());
+    return target;
+}
+
+void decrementTarget(Target256& target)
+{
+    for (auto byte = target.rbegin(); byte != target.rend(); ++byte)
+    {
+        if (*byte != 0)
+        {
+            --*byte;
+            return;
+        }
+        *byte = 0xff;
+    }
 }
 
 std::string toHex(const std::uint8_t* data, std::size_t size, bool reverse = false)
@@ -462,6 +485,103 @@ void testConcurrentNonceAllocationsAreDisjoint()
     expectTrue("concurrent allocations cover disjoint nonce ranges", contiguous);
 }
 
+void testNonceSearchFindsCandidateAgainstExactTarget()
+{
+    BlockHeader header{
+        1,
+        {},
+        digestFromHex("3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"),
+        1231006505,
+        0x1d00ffff,
+        0,
+    };
+    header.nonce = 2083236893;
+    const auto expectedHash = argeus::bitcoin::hashHeader(header);
+    const auto target = targetFromDigest(expectedHash);
+    std::atomic_bool cancellation{false};
+
+    const auto result = argeus::bitcoin::searchNonceRange(
+        header,
+        NonceRange{2083236893, 2083236894},
+        target,
+        1,
+        cancellation);
+
+    expectTrue("nonce search computes one hash", result.hashesComputed == 1);
+    expectTrue("nonce search returns exact-target candidate",
+               result.candidate && result.candidate->nonce == 2083236893 &&
+               result.candidate->hash == expectedHash);
+    expectTrue("nonce search reports exhausted single-item range", result.rangeExhausted);
+    expectTrue("known genesis candidate remains correct", result.candidate &&
+               toHex(result.candidate->hash, true) ==
+               "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f");
+}
+
+void testNonceSearchIsBoundedAndResumable()
+{
+    const BlockHeader header{
+        1,
+        {},
+        digestFromHex("3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"),
+        1231006505,
+        0x1d00ffff,
+        0,
+    };
+    auto target = targetFromDigest(argeus::bitcoin::hashHeader(header));
+    decrementTarget(target);
+    std::atomic_bool cancellation{false};
+
+    const auto result = argeus::bitcoin::searchNonceRange(
+        header,
+        NonceRange{0, 10},
+        target,
+        1,
+        cancellation);
+
+    expectTrue("nonce search does not exceed requested batch", result.hashesComputed == 1);
+    expectTrue("nonce search returns the next untested nonce", result.nextNonce == 1);
+    expectTrue("nonce search reports remaining range", !result.rangeExhausted);
+    expectTrue("nonce below its hash target does not produce a candidate", !result.candidate);
+}
+
+void testNonceSearchHonorsCancellationAndRejectsInvalidInputs()
+{
+    const BlockHeader header{};
+    Target256 target{};
+    target.fill(0xff);
+    std::atomic_bool cancellation{true};
+    const auto cancelled = argeus::bitcoin::searchNonceRange(
+        header,
+        NonceRange{0, 10},
+        target,
+        10,
+        cancellation);
+    expectTrue("pre-cancelled nonce search performs no work",
+               cancelled.hashesComputed == 0 && cancelled.cancelled && cancelled.nextNonce == 0);
+
+    const auto rejects = [&header](const NonceRange& range, std::uint64_t maxHashes, const Target256& searchTarget)
+    {
+        std::atomic_bool notCancelled{false};
+        try
+        {
+            (void)argeus::bitcoin::searchNonceRange(header, range, searchTarget, maxHashes, notCancelled);
+            return false;
+        }
+        catch (const std::invalid_argument&)
+        {
+            return true;
+        }
+    };
+
+    expectTrue("nonce search rejects zero-sized batch", rejects(NonceRange{0, 1}, 0, target));
+    expectTrue("nonce search rejects batches over the hard maximum",
+               rejects(NonceRange{0, MaxNonceSearchBatchSize + 1}, MaxNonceSearchBatchSize + 1, target));
+    expectTrue("nonce search rejects reversed ranges", rejects(NonceRange{1, 0}, 1, target));
+    expectTrue("nonce search rejects out-of-space ranges",
+               rejects(NonceRange{0, argeus::bitcoin::NonceSpaceSize + 1}, 1, target));
+    expectTrue("nonce search rejects zero target", rejects(NonceRange{0, 1}, 1, Target256{}));
+}
+
 StratumJobTemplate validJobTemplate()
 {
     StratumJobTemplate job;
@@ -594,6 +714,9 @@ int main()
     testNonceAllocatorIncludesFinal32BitNonceOnce();
     testNonceRangeAllocatorRejectsInvalidRequests();
     testConcurrentNonceAllocationsAreDisjoint();
+    testNonceSearchFindsCandidateAgainstExactTarget();
+    testNonceSearchIsBoundedAndResumable();
+    testNonceSearchHonorsCancellationAndRejectsInvalidInputs();
     testJobTemplateValidationAcceptsBoundedSnapshot();
     testJobTemplateValidationRejectsInvalidFieldsAndResourceLimits();
     testRejectsNullNonEmptyInput();
@@ -604,6 +727,6 @@ int main()
         return 1;
     }
 
-    std::cout << "All SHA-256/SHA-256d known-answer tests passed\n";
+    std::cout << "All native core tests passed\n";
     return 0;
 }
