@@ -36,7 +36,7 @@ Last updated: 2026-12-01
 |---|---|---|
 | Research and Windows plan | Complete (documentary revision) | Arquitectura, antecedentes y limites propuestos; nada implementado |
 | Windows toolchain | Partial | .NET 10.0.404, CMake 4.4.4 y MSVC 19.44 disponibles; falta validar el sensor para autorizar carga |
-| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 42 de Desktop pasan |
+| UI shell (fase 1) | Complete (preview) | 9 paginas WPF, compuertas, demo rotulada; suite Release: 282 tests de Core y 46 de Desktop pasan |
 | Terminal, ganancias y wallet | Complete (preview) | Calculos en vivo solo en modo simulado; wallet solo lectura (direccion publica), sin seguimiento de saldo |
 | Tarifas UTE (Uruguay) | Complete (estimacion) | Pliego 01/01/2026: TRS, TRD, TRT, TGS, THE; horario 24/7 / sin punta / solo valle; IVA opcional |
 | CPU telemetry and supervisor | Partial | Lector HWiNFO + respaldo ACPI (consulta), Job Object con cap duro/kill-on-close y heartbeat IPC por named pipe; worker de hashing y sensor validado para carga pendientes |
@@ -314,3 +314,8 @@ su interfaz, antes de distribuir esta integracion:
   4096 candidatos. Devuelve hashes calculados, siguiente nonce y como maximo
   un candidato; no declara shares aceptadas. CTest Release pasa. Sin benchmark,
   worker conectado, red ni carga sostenida.
+- 2026-12-01: corregida la sesion supervisada: configuracion termica invalida
+  detiene el worker y expone el error; si falla el heartbeat tambien se cancela
+  el monitor termico. Pruebas con worker inerte reproducen ambas fallas. Los
+  callbacks del sensor siguen siendo sincronos y no tienen timeout, por lo que
+  su bloqueo aun no esta protegido; no autoriza hashing ni benchmark.

@@ -98,6 +98,56 @@ public class WindowsWorkerSessionTests
         await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Invalid_thermal_guard_configuration_stops_the_running_worker(bool invalidPolicy)
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var policy = invalidPolicy ? new ThermalPolicy(ReduceCelsius: 90) : new ThermalPolicy();
+        var interval = invalidPolicy ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromSeconds(3);
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => session.MonitorThermalSafetyAsync(
+            () => new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"),
+            () => true,
+            policy,
+            interval,
+            CancellationToken.None));
+
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Lost_heartbeat_cancels_the_thermal_guard()
+    {
+        using var session = await StartWorkerAsync(pipeName => ConnectOnlyScript(pipeName), TimeSpan.FromSeconds(2));
+        var thermalGuard = session.MonitorThermalSafetyAsync(
+            () => new TemperatureReading(55, DateTimeOffset.UtcNow, "test sensor"),
+            () => true,
+            new ThermalPolicy(),
+            TimeSpan.FromMilliseconds(100),
+            CancellationToken.None);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => session.Completion.WaitAsync(TimeSpan.FromSeconds(4)));
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => thermalGuard.WaitAsync(TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public async Task Thermal_sensor_exception_stops_the_worker_and_is_reported()
+    {
+        using var session = await StartApplicationWorkerAsync(TimeSpan.FromSeconds(3));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.MonitorThermalSafetyAsync(
+            () => throw new InvalidOperationException("Sensor failed."),
+            () => true,
+            new ThermalPolicy(),
+            TimeSpan.FromMilliseconds(100),
+            CancellationToken.None));
+
+        Assert.Equal("Sensor failed.", error.Message);
+        await session.ProcessExit.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
     private static Task<WindowsWorkerSession> StartWorkerAsync(
         Func<string, string> scriptFactory,
         TimeSpan heartbeatTimeout) =>

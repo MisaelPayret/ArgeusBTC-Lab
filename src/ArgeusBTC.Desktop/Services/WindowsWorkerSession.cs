@@ -42,27 +42,27 @@ internal sealed class WindowsWorkerSession : IDisposable
         TimeSpan sampleInterval,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(readTemperature);
-        ArgumentNullException.ThrowIfNull(hasUserConsent);
-        ArgumentNullException.ThrowIfNull(policy);
-        if (!policy.IsCoherent)
-        {
-            throw new ArgumentException("Thermal policy is incoherent.", nameof(policy));
-        }
-
-        var maximumInterval = TimeSpan.FromSeconds(policy.StaleAfterSeconds).Ticks / 2;
-        if (sampleInterval <= TimeSpan.Zero || sampleInterval.Ticks > maximumInterval)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(sampleInterval),
-                "Thermal samples must be checked at least twice within the sensor freshness window.");
-        }
-
-        using var thermalCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            _monitorCancellation.Token);
         try
         {
+            ArgumentNullException.ThrowIfNull(readTemperature);
+            ArgumentNullException.ThrowIfNull(hasUserConsent);
+            ArgumentNullException.ThrowIfNull(policy);
+            if (!policy.IsCoherent)
+            {
+                throw new ArgumentException("Thermal policy is incoherent.", nameof(policy));
+            }
+
+            var maximumInterval = TimeSpan.FromSeconds(policy.StaleAfterSeconds).Ticks / 2;
+            if (sampleInterval <= TimeSpan.Zero || sampleInterval.Ticks > maximumInterval)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(sampleInterval),
+                    "Thermal samples must be checked at least twice within the sensor freshness window.");
+            }
+
+            using var thermalCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _monitorCancellation.Token);
             var controller = new ThermalSafetyController();
             while (true)
             {
@@ -165,11 +165,11 @@ internal sealed class WindowsWorkerSession : IDisposable
                 return;
             }
 
-            _stopped = true;
             _monitorCancellation.Cancel();
             try
             {
                 _supervisor.Stop();
+                _stopped = true;
             }
             finally
             {
@@ -213,6 +213,16 @@ internal sealed class WindowsWorkerSession : IDisposable
         }
         catch (OperationCanceledException) when (_monitorCancellation.IsCancellationRequested)
         {
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                if (!_disposed)
+                {
+                    _monitorCancellation.Cancel();
+                }
+            }
         }
     }
 }

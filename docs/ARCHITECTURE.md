@@ -334,7 +334,11 @@ hashing-load validation remain unimplemented; this is not load approval.
 temperature provider and consent state: any action other than `Continue`,
 including `ReduceWork`, stops the process because no safe load-adjustment IPC
 exists yet. It does not resume a stopped process and is not wired to the UI or
-the display-only sensor; hardware-load approval remains blocked.
+the display-only sensor; hardware-load approval remains blocked. Invalid guard
+configuration also stops the worker and reports the error, and loss of the
+heartbeat cancels the thermal monitor. Synchronous sensor and consent callbacks
+do not have a timeout; a blocked callback can prevent sampling, so this monitor
+alone is not sufficient protection for hashing.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa
