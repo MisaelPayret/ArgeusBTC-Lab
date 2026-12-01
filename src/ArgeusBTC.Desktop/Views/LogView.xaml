@@ -1,0 +1,54 @@
+<UserControl x:Class="ArgeusBTC.Desktop.Views.LogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="36,24,36,36">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="14" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource Btn.Ghost}" Command="{Binding ExportCommand}" Padding="12,7"
+                        ToolTipService.ShowOnDisabled="True" ToolTip="Exportación a archivo en una fase posterior.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource T.Icon}" Text="&#xEDE1;" FontSize="12" />
+                        <TextBlock Text="Exportar" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Btn.Ghost}" Command="{Binding ClearCommand}" Padding="12,7" Margin="8,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource T.Icon}" Text="&#xE74D;" FontSize="12" />
+                        <TextBlock Text="Limpiar" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Filters}" ItemTemplate="{StaticResource SegmentItem}" ItemsPanel="{StaticResource SegmentPanel}" HorizontalAlignment="Left" />
+        </DockPanel>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0">
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Visible}" Margin="0,6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="20,6" TextElement.FontFamily="{StaticResource Mono}" TextElement.FontSize="12.5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="66" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource TextFaint}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Level}" Foreground="{Binding Level, Converter={StaticResource LevelBrush}}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Source}" Foreground="{StaticResource TextDim}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Message}" TextWrapping="Wrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

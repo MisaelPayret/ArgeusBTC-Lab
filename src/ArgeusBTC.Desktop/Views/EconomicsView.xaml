@@ -1,0 +1,328 @@
+<UserControl x:Class="ArgeusBTC.Desktop.Views.EconomicsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource T.CardTitle}" Text="Supuestos" />
+                    <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,18"
+                               Text="Valores precargados: instantánea del 29/11/2026 (dificultad y precio). Editalos para tu caso." />
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="tasa de hash" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding Rate, UpdateSourceTrigger=PropertyChanged}" />
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Units}" ItemTemplate="{StaticResource SegmentItem}" ItemsPanel="{StaticResource SegmentPanel}" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Style="{StaticResource T.Caption}" Text="Escenarios:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Btn.Ghost}" Padding="10,4" FontSize="11.5" Content="100 MH/s" Command="{Binding PresetCommand}" CommandParameter="100 MH/s" />
+                        <Button Style="{StaticResource Btn.Ghost}" Padding="10,4" FontSize="11.5" Content="1 GH/s" Command="{Binding PresetCommand}" CommandParameter="1 GH/s" Margin="6,0,0,0" />
+                        <Button Style="{StaticResource Btn.Ghost}" Padding="10,4" FontSize="11.5" Content="1 TH/s · meta" Command="{Binding PresetCommand}" CommandParameter="1 TH/s" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="dificultad de la red" Margin="0,20,0,7" />
+                    <TextBox Text="{Binding Difficulty, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="precio btc (usd)" />
+                            <TextBox Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="días" />
+                            <TextBox Text="{Binding Days, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="potencia (w)" />
+                            <TextBox Text="{Binding Watts, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="manual (usd/kwh)" />
+                            <TextBox Text="{Binding Kwh, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding UseUte}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False" />
+                                                <Setter Property="ToolTip" Value="Usando la tarifa UTE de abajo" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,14,0,0" FontSize="12.5" Foreground="{StaticResource Fail}" Text="{Binding Error}"
+                               Visibility="{Binding Error, Converter={StaticResource NullVis}}" />
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,16,0,0"
+                               Text="Subsidio 3,125 BTC por bloque. No incluye comisiones de transacción ni del pool, shares obsoletas, caídas ni desgaste. La potencia es un supuesto, no una medición." />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <DockPanel>
+                        <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Sources}" ItemTemplate="{StaticResource SegmentItem}" ItemsPanel="{StaticResource SegmentPanel}" />
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Electricidad · UTE" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,6,0,0" Text="{Binding TariffSource}" />
+
+                    <Border Margin="0,16,0,0" Padding="14,12" CornerRadius="2" BorderThickness="1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{StaticResource Bg0}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CountEnergy}" Value="False">
+                                        <Setter Property="Background" Value="{StaticResource AmberWash}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding CountEnergy}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Contar costo de la luz" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Contar costo de la luz" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                                <TextBlock FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="Activado: el neto resta los kWh a la tarifa elegida. Aplica a Economía, Terminal y Ganancias." />
+                                            <Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CountEnergy}" Value="False">
+                                                    <Setter Property="Text" Value="Desactivado: el neto es solo el ingreso bruto. Útil si la luz no la pagás vos, pero no refleja tu factura." />
+                                                    <Setter Property="Foreground" Value="{StaticResource Amber}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Margin="0,16,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UseUte}" Value="False">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                        <Setter Property="Opacity" Value="0.45" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="tarifa contratada" />
+                        <ItemsControl ItemsSource="{Binding Tariffs}" ItemTemplate="{StaticResource SegmentItem}" ItemsPanel="{StaticResource SegmentPanel}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding TariffName}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="horario de minería" Margin="0,18,0,7" />
+                        <ItemsControl ItemsSource="{Binding Schedules}" ItemTemplate="{StaticResource SegmentItem}" ItemsPanel="{StaticResource SegmentPanel}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding ScheduleNote}" />
+
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="consumo del hogar (kwh/mes)" />
+                                <TextBox Text="{Binding BaseKwh, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsTiered}"
+                                         ToolTipService.ShowOnDisabled="True" ToolTip="Sin el minero. Define en qué escalón cae cada kWh extra (solo TRS y TGS)." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="cotización (uyu por usd)" />
+                                <TextBox Text="{Binding UyuPerUsd, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox Style="{StaticResource Switch}" Margin="0,16,0,0" Content="Incluir IVA 22 %" IsChecked="{Binding IncludeVat}" />
+
+                        <Border Style="{StaticResource Inset}" Margin="0,18,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="precio marginal del minero" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="20" Foreground="{StaticResource Amber}" Text="{Binding TariffPrice}" Margin="0,4,0,0" />
+                                    <TextBlock Style="{StaticResource T.Caption}" Text="{Binding TariffUsd}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                    <TextBlock Style="{StaticResource T.Mono}" HorizontalAlignment="Right" Text="{Binding ActiveHours}" />
+                                    <TextBlock Style="{StaticResource T.Caption}" HorizontalAlignment="Right" Margin="0,4,0,0" Text="{Binding MonthlyUyu}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,12,0,0" TextWrapping="Wrap"
+                                   Text="Solo el costo de la energía que agrega el minero: el cargo fijo y la potencia contratada ya se pagan igual. Cambiar de tarifa afecta toda la factura del hogar y la hora punta se elige por 12 meses. No contempla feriados." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="resultado neto esperado" />
+                        <TextBlock Text="{Binding Net}" FontFamily="{StaticResource Display}" FontWeight="Light" FontSize="44" Margin="0,6,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsNegative}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource T.Caption}" Text="{Binding NetCaption}" />
+
+                        <UniformGrid Columns="2" Margin="0,20,0,0">
+                            <UniformGrid.Resources>
+                                <Style TargetType="Border" BasedOn="{StaticResource Inset}">
+                                    <Setter Property="Margin" Value="0,0,8,8" />
+                                </Style>
+                            </UniformGrid.Resources>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="satoshis esperados" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding Sats}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="ingreso bruto" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding Gross}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="energía" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding Energy}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="costo eléctrico" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding EnergyCost}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="un bloque, minando solo" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding YearsPerBlock}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="punto de equilibrio" />
+                                    <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding BreakEven}" Margin="0,4,0,0" Foreground="{StaticResource Amber}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding UseUte, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Comparar tarifas UTE" />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,12" TextWrapping="Wrap"
+                                   Text="Para la potencia indicada, del kWh más barato al más caro. «Solo valle» abarata el kWh pero mina 7 de 24 horas." />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="56" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="80" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource T.Eyebrow}" Text="tarifa" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource T.Eyebrow}" Text="horario" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource T.Eyebrow}" Text="$/kwh" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Style="{StaticResource T.Eyebrow}" Text="activo" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Style="{StaticResource T.Eyebrow}" Text="$/mes" HorizontalAlignment="Right" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Comparison}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Padding="0,6">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AmberWash}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="60" />
+                                                <ColumnDefinition Width="80" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource T.Mono}" FontSize="12" Text="{Binding Code}" Margin="4,0,0,0" />
+                                            <TextBlock Grid.Column="1" FontSize="12.5" Foreground="{StaticResource TextDim}" Text="{Binding Schedule}" />
+                                            <TextBlock Grid.Column="2" FontSize="12" HorizontalAlignment="Right" Text="{Binding Price}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource T.Mono}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsBest}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="3" Style="{StaticResource T.Mono}" FontSize="12" HorizontalAlignment="Right" Text="{Binding Hours}" />
+                                            <TextBlock Grid.Column="4" Style="{StaticResource T.Mono}" FontSize="12" HorizontalAlignment="Right" Text="{Binding Monthly}" Margin="0,0,4,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Cómo leer esto" />
+                        <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,8,0,0"
+                                   Text="Es una esperanza estadística, no una promesa: minar solo puede no encontrar nunca un bloque, y en un pool el pago depende de sus reglas. Este laboratorio existe para medir y aprender, no como inversión." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

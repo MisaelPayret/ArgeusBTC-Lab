@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ArgeusBTC.Core\ArgeusBTC.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Hwinfo.SharedMemory.Net" Version="4.0.0" />
+    <InternalsVisibleTo Include="ArgeusBTC.Desktop.Tests" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ArgeusBTCLab</AssemblyName>
+    <ApplicationIcon>Assets\argeus.ico</ApplicationIcon>
+    <Product>Argeus BTC Lab</Product>
+    <Version>0.1.0-preview</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\argeus.ico" />
+    <Content Include="Assets\Licenses\Hwinfo.SharedMemory.Net.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

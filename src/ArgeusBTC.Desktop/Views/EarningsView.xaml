@@ -1,0 +1,368 @@
+<UserControl x:Class="ArgeusBTC.Desktop.Views.EarningsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="NetText" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Mono}" />
+            <Setter Property="Foreground" Value="{StaticResource Pass}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsNegative}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="MetricLabel" TargetType="TextBlock" BasedOn="{StaticResource T.Eyebrow}">
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <!-- Hero: current / last session -->
+            <Border Style="{StaticResource Card}" Padding="26,22">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource T.Eyebrow}" Text="neto de la sesión" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource Chip}" Margin="10,0,0,0" Padding="7,1">
+                                <TextBlock FontFamily="{StaticResource Mono}" FontSize="10.5" Foreground="{StaticResource TextDim}" Text="{Binding SessionState}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource NetText}" FontSize="40" Margin="0,8,0,0" Text="{Binding SessionNet}" />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,0">
+                            <Run Text="bruto" /> <Run Text="{Binding SessionGross, Mode=OneWay}" Foreground="{StaticResource TextDim}" />
+                            <Run Text="  −  energía" /> <Run Text="{Binding SessionCost, Mode=OneWay}" Foreground="{StaticResource TextDim}" />
+                        </TextBlock>
+                        <Border Margin="0,14,0,0" Padding="10,5" CornerRadius="2" BorderThickness="1" HorizontalAlignment="Left">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{StaticResource LineStrong}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDemo}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource Amber}" />
+                                            <Setter Property="Background" Value="{StaticResource AmberWash}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontFamily="{StaticResource Mono}" FontSize="11" Text="{Binding ModeText}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource TextDim}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDemo}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource Amber}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                        <CheckBox Style="{StaticResource Switch}" Margin="0,14,0,0" IsChecked="{Binding CountEnergy}" Content="Contar costo de la luz"
+                                  ToolTip="Se aplica desde el próximo segundo. Los kWh se siguen midiendo aunque no se resten." />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,0" Text="{Binding NetFormula}" />
+                    </StackPanel>
+
+                    <Grid Grid.Column="2" VerticalAlignment="Center"><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <StackPanel Margin="0,0,16,18">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="sats esperados" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Foreground="{StaticResource Amber}" Text="{Binding SessionSats}" />
+                            <TextBlock Style="{StaticResource T.Caption}" Text="esperanza estadística" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,18">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="sats por shares" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding SessionShareSats}" />
+                            <TextBlock Style="{StaticResource T.Caption}" Text="{Binding SessionShares}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,16,18">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="hashes" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding SessionHashes}" />
+                            <TextBlock Style="{StaticResource T.Caption}" Text="SHA-256d calculados" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="tiempo" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding SessionTime}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="energía" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding SessionEnergy}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource MetricLabel}" Text="costo energía" />
+                            <TextBlock Style="{StaticResource T.Metric}" FontSize="16" TextWrapping="Wrap" Text="{Binding SessionCost}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Pipeline -->
+            <TextBlock Style="{StaticResource T.Eyebrow}" Text="del cálculo a tu bolsillo · cuatro etapas que no se mezclan" Margin="2,26,0,10" />
+            <ItemsControl ItemsSource="{Binding Pipeline}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,10,0" Padding="16,14" CornerRadius="3" BorderThickness="1,3,1,1">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource Bg1}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+                                    <Setter Property="Opacity" Value="0.72" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource AmberDeep}" />
+                                            <Setter Property="Opacity" Value="1" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" FontFamily="{StaticResource Mono}" FontSize="10.5" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="NO CONECTADO" />
+                                                <Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                                        <Setter Property="Text" Value="ACTIVO" />
+                                                        <Setter Property="Foreground" Value="{StaticResource Amber}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="11" Foreground="{StaticResource TextFaint}">
+                                        <Run Text="0" /><Run Text="{Binding Number, Mode=OneWay}" />
+                                    </TextBlock>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource T.CardTitle}" Margin="0,8,0,0" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource T.Metric}" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Value}" />
+                                <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding Detail}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.25*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Sessions -->
+                <StackPanel>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="-18,16,0,0">
+                                    <StackPanel Margin="18,0,0,0">
+                                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="Σ sats" HorizontalAlignment="Right" />
+                                        <TextBlock FontFamily="{StaticResource Mono}" FontSize="14" Foreground="{StaticResource Amber}" Text="{Binding TotalSats}" HorizontalAlignment="Right" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Margin="18,0,0,0">
+                                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="Σ neto" HorizontalAlignment="Right" />
+                                        <TextBlock FontFamily="{StaticResource Mono}" FontSize="14" Text="{Binding TotalNet}" HorizontalAlignment="Right" Margin="0,4,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TotalNegative}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <StackPanel Margin="18,0,0,0">
+                                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="Σ tiempo" HorizontalAlignment="Right" />
+                                        <TextBlock FontFamily="{StaticResource Mono}" FontSize="14" Foreground="{StaticResource TextDim}" Text="{Binding TotalTime}" HorizontalAlignment="Right" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.CardTitle}" Text="Historial de sesiones" />
+                                    <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,0" Text="Se agrega una fila al detener cada sesión. * = sin (todo) el costo de luz." />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Grid Margin="0,18,0,6" TextElement.FontFamily="{StaticResource Display}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.05*" />
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="0.45*" />
+                                    <ColumnDefinition Width="1.45*" />
+                                    <ColumnDefinition Width="1.45*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="inicio" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource T.Eyebrow}" Text="duración" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource T.Eyebrow}" Text="hashes" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="3" Style="{StaticResource T.Eyebrow}" Text="shr" HorizontalAlignment="Right" ToolTip="shares aceptadas" />
+                                <TextBlock Grid.Column="4" Style="{StaticResource T.Eyebrow}" Text="sats esp." HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="5" Style="{StaticResource T.Eyebrow}" Text="neto" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Rectangle Height="1" Fill="{StaticResource Line}" />
+
+                            <ItemsControl ItemsSource="{Binding SessionRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Padding="0,9">
+                                            <Grid TextElement.FontFamily="{StaticResource Mono}" TextElement.FontSize="11" TextElement.Foreground="{StaticResource TextDim}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1.05*" />
+                                                    <ColumnDefinition Width="0.8*" />
+                                                    <ColumnDefinition Width="0.8*" />
+                                                    <ColumnDefinition Width="0.45*" />
+                                                    <ColumnDefinition Width="1.45*" />
+                                                    <ColumnDefinition Width="1.45*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Started}" Foreground="{StaticResource Text}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Duration}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Hashes}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Shares}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Sats}" HorizontalAlignment="Right" Foreground="{StaticResource Amber}" />
+                                                <TextBlock Grid.Column="5" Text="{Binding Net}" HorizontalAlignment="Right" ToolTip="{Binding NetNote}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsNegative}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,16,0,4" TextWrapping="Wrap"
+                                       Visibility="{Binding HasSessions, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
+                                       Text="Todavía no hay sesiones. Activá «Datos simulados» y arrancá una sesión en el Panel para ver cómo se llena; las sesiones reales llegan con el motor." />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource T.CardTitle}" Text="Cómo se calcula" />
+                            <TextBlock Style="{StaticResource T.Mono}" FontSize="12" Foreground="{StaticResource TextDim}" Margin="0,12,0,0" LineHeight="20" TextWrapping="Wrap">
+                                <Run Text="sats esperados = hashes ÷ (D · 2³²) · subsidio · 10⁸" /><LineBreak />
+                                <Run Text="sats por share  = dificultad_share ÷ D · subsidio · 10⁸" /><LineBreak />
+                                <Run Text="energía (kWh)   = W · segundos ÷ 3 600 000" /><LineBreak />
+                                <Run Text="neto (USD)      = sats · precio ÷ 10⁸ − kWh · tarifa" />
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,14,0,0" TextWrapping="Wrap">
+                                <Run Text="Supuestos activos (desde Economía): " /><Run Text="{Binding AssumptionsText, Mode=OneWay}" Foreground="{StaticResource TextDim}" />
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Text="Los vatios son un supuesto, no una medición. El valor esperado no es un pago: un pool PPS paga por shares; en solo se cobra un bloque entero o nada." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Wallet -->
+                <StackPanel Grid.Column="2">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Padding="7,1">
+                                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="10.5" Foreground="{StaticResource Pass}" Text="SOLO LECTURA" />
+                                </Border>
+                                <TextBlock Style="{StaticResource T.CardTitle}" Text="Wallet de cobro" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,16" TextWrapping="Wrap"
+                                       Text="Solo tu dirección pública. Es donde el pool te paga y lo que la app observará para confirmar cobros." />
+
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="dirección bitcoin" />
+                            <TextBox Text="{Binding AddressInput, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Mono}" FontSize="12" />
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Top" Margin="0,2,7,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="&#xE946;" />
+                                            <Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsValid}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE73E;" />
+                                                    <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsValid}" Value="False">
+                                                    <Setter Property="Text" Value="&#xE711;" />
+                                                    <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding Validation}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource TextFaint}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsValid}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Pass}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsValid}" Value="False">
+                                                    <Setter Property="Foreground" Value="{StaticResource Fail}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Style="{StaticResource Btn.Primary}" Content="Guardar dirección" Command="{Binding SaveCommand}" />
+                                <Button Style="{StaticResource Btn.Ghost}" Content="Quitar" Command="{Binding RemoveCommand}" Margin="8,0,0,0" />
+                            </StackPanel>
+
+                            <Border Style="{StaticResource Inset}" Margin="0,18,0,0" Visibility="{Binding HasPayout, Converter={StaticResource BoolVis}}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="guardada" />
+                                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource Text}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding PayoutAddress}" />
+                                    <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,0" Text="{Binding PayoutKind}" />
+                                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="usuario stratum sugerido (pools solo)" Margin="0,12,0,0" />
+                                    <TextBlock FontFamily="{StaticResource Mono}" FontSize="11.5" Foreground="{StaticResource TextDim}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding PoolWorkerHint}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Margin="0,18,0,0" Padding="12,10" CornerRadius="2" Background="{StaticResource FailWash}" BorderBrush="{StaticResource Fail}" BorderThickness="1,0,0,0">
+                                <TextBlock FontSize="12" Foreground="{StaticResource Text}" TextWrapping="Wrap" LineHeight="17">
+                                    <Run Text="Nunca pegues una clave privada ni las 12/24 palabras." FontWeight="SemiBold" />
+                                    <Run Text="La app las detecta y las rechaza sin guardarlas. No firma, no envía ni mueve fondos." Foreground="{StaticResource TextDim}" />
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource T.CardTitle}" Text="Conexión futura" />
+                            <DockPanel Margin="0,14,0,0">
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsEnabled="False" IsChecked="False" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Seguimiento de saldo" Foreground="{StaticResource TextDim}" />
+                                    <TextBlock Style="{StaticResource T.Caption}" Text="{Binding TrackerStatus}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,14,0,0" TextWrapping="Wrap" LineHeight="17"
+                                       Text="Fase 5: saldo acreditado vía API del pool. Fase 6: pagos on-chain observando tu dirección (Esplora, Electrum o tu propio nodo), con confirmaciones. Siempre solo lectura." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

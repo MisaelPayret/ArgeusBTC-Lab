@@ -1,0 +1,209 @@
+<UserControl x:Class="ArgeusBTC.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ArgeusBTC.Desktop.Controls">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="16" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="16" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="16" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Hero readout -->
+            <Border Style="{StaticResource Card}" Padding="26,22,26,18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" BorderBrush="{StaticResource AmberDeep}"
+                                Visibility="{Binding App.IsDemo, Converter={StaticResource BoolVis}}">
+                            <TextBlock Text="SIMULADO" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Amber}" />
+                        </Border>
+                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="tasa local verificada · sha-256d" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding HashrateValue}" FontFamily="{StaticResource Display}" FontWeight="Light" FontSize="88"
+                                   Foreground="{StaticResource Text}" LineStackingStrategy="BlockLineHeight" LineHeight="92" />
+                        <TextBlock Text="{Binding HashrateUnit}" FontFamily="{StaticResource Display}" FontSize="24" Margin="14,0,0,14"
+                                   VerticalAlignment="Bottom" Foreground="{StaticResource Amber}" />
+                    </StackPanel>
+                    <Border Grid.Row="2" Height="96" Margin="0,14,0,0" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+                        <c:Sparkline Values="{Binding RateHistory}" Margin="0,8,0,0"
+                                     EmptyText="El historial aparecerá cuando exista una sesión real" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Session control -->
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="control de sesión" />
+                        <TextBlock Text="{Binding SessionLabel}" Margin="0,6,0,0" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource T.Mono}" Text="{Binding Elapsed}" Foreground="{StaticResource TextDim}" Margin="0,2,0,0" />
+                        <Border Style="{StaticResource Inset}" Margin="0,16,0,0" Padding="12,10">
+                            <TextBlock Style="{StaticResource T.Dim}" FontSize="12" Text="{Binding ProfileSummary}" />
+                        </Border>
+                        <CheckBox Style="{StaticResource Check}" Margin="0,16,0,0" IsChecked="{Binding Consent}">
+                            <TextBlock Style="{StaticResource T.Body}" FontSize="12.5" LineHeight="18"
+                                       Text="Autorizo esta sesión visible de minería con los límites configurados. Puedo detenerla en cualquier momento." />
+                        </CheckBox>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Style="{StaticResource Btn.Primary}" Command="{Binding StartCommand}" Padding="16,11">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource T.Icon}" Text="&#xE768;" FontSize="12" />
+                                    <TextBlock Text="Iniciar sesión" Margin="9,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource Btn.Danger}" Command="{Binding StopCommand}" Padding="16,11">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource T.Icon}" Text="&#xE71A;" FontSize="12" />
+                                    <TextBlock Text="Detener" Margin="9,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,10,0,0" Text="{Binding StartHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Magnitude ladder -->
+            <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="26,18,26,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.Eyebrow}" Text="escala de magnitud logarítmica · de 1 H/s a la meta" />
+                        <c:MagnitudeScale Value="{Binding Hashrate}" IsSimulated="{Binding App.IsDemo}" Margin="0,10,0,0" />
+                    </StackPanel>
+                    <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Margin="28,0,0,0" Padding="24,0,0,0" MinWidth="190">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource T.Eyebrow}" Text="factor restante" />
+                            <TextBlock Style="{StaticResource T.Metric}" Text="{Binding GapText}" FontSize="26" Foreground="{StaticResource Amber}" Margin="0,4,0,0" />
+                            <TextBlock Style="{StaticResource T.Caption}" Text="{Binding ProgressText}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Counters -->
+            <Border Grid.Row="4" Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="0">
+                <StackPanel>
+                    <UniformGrid Rows="1">
+                        <UniformGrid.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+                                <Setter Property="BorderThickness" Value="0,0,1,0" />
+                                <Setter Property="Padding" Value="22,18" />
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Border>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="hashes completados" />
+                                <TextBlock Style="{StaticResource T.Metric}" Text="{Binding Hashes}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                        <Border>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="candidatos" />
+                                <TextBlock Style="{StaticResource T.Metric}" Text="{Binding Candidates}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="shares enviadas" />
+                                <TextBlock Style="{StaticResource T.Metric}" Text="{Binding Submitted}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="aceptadas por el pool" />
+                                <TextBlock Style="{StaticResource T.Metric}" Text="{Binding Accepted}" Margin="0,6,0,0" Foreground="{StaticResource Pass}" />
+                            </StackPanel>
+                        </Border>
+                        <Border BorderThickness="0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource T.Eyebrow}" Text="rechazadas" />
+                                <TextBlock Style="{StaticResource T.Metric}" Text="{Binding Rejected}" Margin="0,6,0,0" Foreground="{StaticResource Fail}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="22,10">
+                        <TextBlock Style="{StaticResource T.Caption}"
+                                   Text="Un candidato no es una share enviada; una share aceptada no es un pago. Cada contador se lleva por separado." />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Gates + thermal -->
+            <Border Grid.Row="6" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="compuertas de seguridad · todas deben estar en verde" />
+                    <ItemsControl ItemsSource="{Binding Gates}" Margin="0,12,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Inset}" Margin="0,0,8,8" Padding="12,11">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource T.Icon}" FontSize="12" VerticalAlignment="Top" Margin="0,2,0,0"
+                                                   Text="{Binding Status, Converter={StaticResource GateGlyph}}"
+                                                   Foreground="{Binding Status, Converter={StaticResource GateBrush}}" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Style="{StaticResource T.Caption}" Text="{Binding Detail}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="6" Grid.Column="2" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource T.Eyebrow}" Text="temperatura de cpu" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding TemperatureText}" FontFamily="{StaticResource Display}" FontWeight="Light" FontSize="52" />
+                        <TextBlock Text="°C" FontSize="18" Margin="6,0,0,10" VerticalAlignment="Bottom" Foreground="{StaticResource TextDim}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource T.Caption}" Text="{Binding TemperatureSource}" />
+                    <TextBlock Style="{StaticResource T.Dim}" FontSize="11.5" LineHeight="16" Margin="0,4,0,0"
+                               Text="{Binding TemperatureStatus}" />
+                    <c:ThermalGauge Margin="0,16,0,0" Temperature="{Binding Temperature}" ReduceAt="{Binding App.ReduceC}" PauseAt="{Binding App.PauseC}" />
+                    <c:Sparkline Height="54" Margin="0,8,0,0" Values="{Binding TempHistory}" Stroke="{StaticResource Pass}" EmptyText="Sin lecturas" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

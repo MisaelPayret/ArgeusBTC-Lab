@@ -1,0 +1,145 @@
+<UserControl x:Class="ArgeusBTC.Desktop.Views.SafetyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="ValueText" TargetType="TextBlock" BasedOn="{StaticResource T.Mono}">
+            <Setter Property="Foreground" Value="{StaticResource Amber}" />
+            <Setter Property="DockPanel.Dock" Value="Right" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Límites de carga" />
+                        <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,20"
+                                   Text="Arrancan conservadores. Subirlos solo tiene sentido con mediciones reales de temperatura." />
+
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.Workers}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="workers" />
+                        </DockPanel>
+                        <Slider Minimum="1" Maximum="{Binding App.MaxWorkers}" Value="{Binding App.Workers}" TickFrequency="1" />
+
+                        <DockPanel Margin="0,18,0,0">
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.CpuCap, StringFormat={}{0} %}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="tope de cpu del proceso (job object)" />
+                        </DockPanel>
+                        <Slider Minimum="10" Maximum="50" Value="{Binding App.CpuCap}" TickFrequency="5" />
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="0,4,0,0"
+                                   Text="Un tope de CPU no es una garantía térmica ni eléctrica; la temperatura manda." />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Política térmica" />
+                        <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,20"
+                                   Text="Valores provisionales. Si el fabricante indica límites más bajos, prevalecen." />
+
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.TargetC, StringFormat={}{0:0} °C}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="objetivo de operación" />
+                        </DockPanel>
+                        <Slider Minimum="50" Maximum="75" Value="{Binding App.TargetC}" TickFrequency="1" />
+
+                        <DockPanel Margin="0,16,0,0">
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.ReduceC, StringFormat={}{0:0} °C}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="reducir carga desde" />
+                        </DockPanel>
+                        <Slider Minimum="55" Maximum="80" Value="{Binding App.ReduceC}" TickFrequency="1" />
+
+                        <DockPanel Margin="0,16,0,0">
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.PauseC, StringFormat={}{0:0} °C}" Foreground="{StaticResource Fail}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="pausar desde" />
+                        </DockPanel>
+                        <Slider Minimum="60" Maximum="90" Value="{Binding App.PauseC}" TickFrequency="1" />
+
+                        <DockPanel Margin="0,16,0,0">
+                            <TextBlock Style="{StaticResource ValueText}" Text="{Binding App.ResumeC, StringFormat={}{0:0} °C · 60 s}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="reanudar tras pausa térmica bajo" />
+                        </DockPanel>
+                        <Slider Minimum="45" Maximum="75" Value="{Binding App.ResumeC}" TickFrequency="1" />
+
+                        <Border Margin="0,18,0,0" Padding="12,10" CornerRadius="2" Background="{StaticResource FailWash}"
+                                Visibility="{Binding App.IsPolicyCoherent, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+                            <TextBlock FontSize="12.5" TextWrapping="Wrap"
+                                       Text="Umbrales incoherentes: debe cumplirse objetivo &lt; reducir &lt; pausar, y reanudar &lt; pausar. La sesión queda bloqueada." />
+                        </Border>
+
+                        <Button Style="{StaticResource Btn.Ghost}" Command="{Binding ResetCommand}" HorizontalAlignment="Left" Margin="0,20,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource T.Icon}" Text="&#xE777;" FontSize="12" />
+                                <TextBlock Text="Restaurar valores seguros" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource T.CardTitle}" Text="Reglas fijas" />
+                        <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,4,0,12"
+                                   Text="No se pueden cambiar desde la interfaz: protegen el equipo y al usuario." />
+                        <ItemsControl ItemsSource="{Binding Rules}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource T.Icon}" Text="&#xE72E;" FontSize="11" Foreground="{StaticResource TextFaint}" />
+                                                    <TextBlock Text="{Binding Title}" Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource T.Caption}" Text="{Binding Detail}" Margin="19,3,0,0" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="False" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" BorderBrush="#66FF6B5B">
+                                <TextBlock Text="SIN VALIDAR" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Fail}" />
+                            </Border>
+                            <TextBlock Style="{StaticResource T.CardTitle}" Text="Proveedor de temperatura" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource T.Dim}" FontSize="12.5" Margin="0,8,0,12"
+                                   Text="Sin una lectura de CPU validada (identidad, unidades y marca de tiempo menor a 5 s) no se autoriza ninguna carga." />
+                        <ItemsControl ItemsSource="{Binding SensorCandidates}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Inset}" Margin="0,0,0,8" Padding="12,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontSize="13" />
+                                            <TextBlock Style="{StaticResource T.Caption}" Text="{Binding Detail}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
