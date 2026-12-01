@@ -171,6 +171,14 @@ mask applies immediately. This parser validates message shape only; it does
 not track negotiation state, update an active mask, or change submitted header
 versions.
 
+`Core.Pool.StratumConfigureResponseParser` matches a `mining.configure`
+response ID and extracts only the version-rolling result. It distinguishes
+enabled, rejected, and extension-error outcomes; when enabled, it requires and
+validates the negotiated `TMask`. Other extension results are discarded,
+duplicate map keys are rejected, and pool errors retain only their numeric
+code. Per BIP 310, the caller must send this negotiation before accepting
+`mining.set_version_mask`; neither parser manages connection state.
+
 `Core.Pool.StratumCoinbaseBuilder` inserts the negotiated extranonce1 and an
 extranonce2 of exactly the announced byte length between the parsed notify's
 prefix and suffix. It checks hex inputs and total size before decoding, then
@@ -230,9 +238,9 @@ with bounded `Backoff` transitions for recoverable transport errors.
   message limits; reject malformed or unexpected fields explicitly.
 - Current offline slice: newline framing plus `mining.notify`,
   `mining.set_extranonce`, `mining.set_difficulty`, `client.show_message`,
-  `mining.set_version_mask`, subscribe responses, and boolean responses are
-  bounded. Socket integration/timeouts, version-rolling negotiation/state, and
-  other message methods remain unimplemented.
+  `mining.set_version_mask`, `mining.configure` responses, subscribe responses,
+  and boolean responses are bounded. Socket integration/timeouts and
+  version-rolling session state remain unimplemented.
 - Never place credentials or full secret-bearing messages in logs.
 - Require TLS for supported endpoints; validate certificates with platform
   trust by default. Plain TCP must be an explicit, clearly warned opt-in if

@@ -72,6 +72,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
   rendering or executing server-provided content.
 - [x] Parse bounded `mining.set_version_mask` notifications offline, validating
   the BIP 310 32-bit hexadecimal mask.
+- [x] Parse matched `mining.configure` responses for version-rolling status and
+  mask without retaining pool-provided text.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
 - [x] Check the coinbase null outpoint and script length offline.

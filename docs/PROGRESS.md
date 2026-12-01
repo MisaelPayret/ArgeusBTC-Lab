@@ -244,3 +244,9 @@ su interfaz, antes de distribuir esta integracion:
   aplica la mascara a jobs; BIP 310 exige negociacion exitosa y efecto
   inmediato, pendientes de integrar. Pruebas focalizadas: 14/14; suite Release:
   Core 236/236, Desktop 24/24 y build sin advertencias. Sin conexion ni mineria.
+- 2026-12-01: parser offline de la respuesta `mining.configure` correlaciona el
+  ID y extrae solo el resultado `version-rolling`; distingue habilitado,
+  rechazado y error de extension, valida la mascara cuando corresponde y no
+  conserva texto remoto ni resultados de otras extensiones. Pruebas focalizadas:
+  14/14; suite Release: Core 250/250, Desktop 24/24 y build sin advertencias.
+  Sin conexion ni mineria.
