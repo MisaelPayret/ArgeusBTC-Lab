@@ -24,6 +24,30 @@ public class StratumCoinbaseBuilderTests
     }
 
     [Fact]
+    public void Build_with_BIP34_height_checks_the_assembled_coinbase()
+    {
+        var prefix = "0100000001" + new string('0', 64) + "ffffffff09" + "035b7a03";
+        var suffix = "00" + Suffix;
+
+        var result = StratumCoinbaseBuilder.BuildWithBip34Height(
+            Notify(prefix, suffix),
+            new StratumExtranonceUpdate("aabb", 2),
+            "ccdd",
+            227_931);
+        var mismatchedHeight = StratumCoinbaseBuilder.BuildWithBip34Height(
+            Notify(prefix, suffix),
+            new StratumExtranonceUpdate("aabb", 2),
+            "ccdd",
+            227_932);
+
+        Assert.True(result.HasValue);
+        Assert.Equal(BitcoinTransactionSerializationError.None, result.TransactionError);
+        Assert.Equal(StratumCoinbaseBuildError.InvalidCoinbase, mismatchedHeight.Error);
+        Assert.Equal(BitcoinTransactionSerializationError.CoinbaseHeightMismatch, mismatchedHeight.TransactionError);
+        Assert.True(mismatchedHeight.Coinbase.IsEmpty);
+    }
+
+    [Fact]
     public void Rejects_extranonce2_unless_it_matches_negotiated_size()
     {
         var result = StratumCoinbaseBuilder.Build(

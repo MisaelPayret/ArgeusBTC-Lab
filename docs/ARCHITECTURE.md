@@ -205,6 +205,9 @@ requires the assembled bytes to pass the offline non-witness coinbase
 structure check. It returns no bytes when validation fails. It does not derive
 the txid/Merkle root, validate all coinbase consensus rules, mutate job state,
 or open a connection.
+`BuildWithBip34Height` additionally runs the explicit-height check when the
+caller knows BIP 34 applies; the existing `Build` path retains its previous
+behavior. Neither method determines activation or constructs a complete job.
 
 The offline native core can concatenate already-decoded coinbase parts and
 fold ordered siblings as `SHA256d(current || sibling)`. Inputs and outputs are

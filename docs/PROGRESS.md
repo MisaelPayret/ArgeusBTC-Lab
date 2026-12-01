@@ -42,8 +42,8 @@ Last updated: 2026-12-01
 | SHA-256d native core | Reference implemented | Biblioteca C++17 escalar, NIST/padding/multiblock/genesis; CMake + CTest pasan. Sin busqueda de nonce ni benchmark |
 | Offline benchmark | Not started | Requiere toolchain, nucleo, AC/sensor/supervisor |
 | Smart controller and WPF | Not started | Perfiles, latencias y limites no implementados |
-| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, estructura de transacciones y ensamblado/chequeo de coinbase offline; sin consenso integral, contexto de dificultad ni nonce search |
-| Stratum V1 | Partial | Framing, notificaciones, respuestas de suscripcion/booleanas, ensamblado de coinbase y conversion exacta de dificultad offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
+| Bitcoin work/header processing | Partial | Header, coinbase/Merkle, powLimit, rangos, framing de transaccion, chequeos de coinbase y altura BIP 34 offline; sin consenso integral, contexto de dificultad ni nonce search |
+| Stratum V1 | Partial | Framing, notificaciones, reconnect inerte, respuestas de suscripcion/configure/booleanas, version rolling y ensamblado de coinbase offline; sin convencion de pool validada, socket, pool conectado ni share aceptado |
 | Rewards and payment verification | Not started | No pool/source configured |
 | Notebook sustained validation | Not started | Ninguna medicion de carga/energia/temperatura |
 | Windows release | Preview | Publicacion actual en `%LOCALAPPDATA%\Programs\Argeus BTC Lab Sensors` (destino de `publish.ps1`) y acceso directo actualizado |
@@ -65,7 +65,7 @@ Last updated: 2026-12-01
 
 1. Parsear mensajes restantes, comprobar otras reglas de coinbase e integrar
    la preparacion completa del job; validar `nBits` esperado desde contexto de
-   cadena. La comprobacion BIP 34 requiere que el caller suministre altura y
+   cadena. `BuildWithBip34Height` requiere que el caller suministre altura y
    estado de activacion. La convencion de dificultad se verificara con el pool
    elegido antes de conectar.
 2. Antes de cualquier benchmark con carga, validar un sensor de CPU apto y

@@ -39,7 +39,26 @@ public static class StratumCoinbaseBuilder
         StratumNotify? job,
         StratumExtranonceUpdate? extranonce,
         string? extranonce2Hex,
-        StratumCoinbaseBuildLimits? limits = null)
+        StratumCoinbaseBuildLimits? limits = null) =>
+        BuildCore(job, extranonce, extranonce2Hex, null, limits);
+
+    /// <summary>
+    /// Also validates the BIP 34 height item. Call only when that rule is active for this job's chain and height.
+    /// </summary>
+    public static StratumCoinbaseBuildResult BuildWithBip34Height(
+        StratumNotify? job,
+        StratumExtranonceUpdate? extranonce,
+        string? extranonce2Hex,
+        uint expectedHeight,
+        StratumCoinbaseBuildLimits? limits = null) =>
+        BuildCore(job, extranonce, extranonce2Hex, expectedHeight, limits);
+
+    private static StratumCoinbaseBuildResult BuildCore(
+        StratumNotify? job,
+        StratumExtranonceUpdate? extranonce,
+        string? extranonce2Hex,
+        uint? expectedHeight,
+        StratumCoinbaseBuildLimits? limits)
     {
         limits ??= new StratumCoinbaseBuildLimits();
         if (!AreValid(limits))
@@ -120,9 +139,11 @@ public static class StratumCoinbaseBuilder
         Copy(extranonce2, coinbase, ref offset);
         Copy(suffix, coinbase, ref offset);
 
-        var transactionResult = BitcoinTransactionSerialization.ValidateCoinbase(
-            coinbase,
-            new BitcoinTransactionSerializationLimits(MaxTransactionBytes: limits.MaxCoinbaseBytes));
+        var transactionLimits = new BitcoinTransactionSerializationLimits(
+            MaxTransactionBytes: limits.MaxCoinbaseBytes);
+        var transactionResult = expectedHeight is uint height
+            ? BitcoinTransactionSerialization.ValidateCoinbaseHeight(coinbase, height, transactionLimits)
+            : BitcoinTransactionSerialization.ValidateCoinbase(coinbase, transactionLimits);
         if (!transactionResult.IsValid)
         {
             return new StratumCoinbaseBuildResult(
