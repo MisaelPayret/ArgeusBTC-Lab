@@ -71,6 +71,10 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - [x] Check bounded non-witness transaction framing and canonical CompactSize
   encodings offline, independently of consensus validation.
 - [x] Check the coinbase null outpoint and script length offline.
+- [x] Assemble bounded coinbase bytes from a parsed job and negotiated
+  extranonces; reject malformed transaction structure before job use.
+- [x] Parse matched boolean JSON-RPC responses offline without conflating
+  `false` results, pool errors or payment status.
 - [ ] Parse remaining negotiated messages; check remaining coinbase rules and
   integrate transaction checks into job preparation.
 - [ ] Integrate framing with a timed, validated TLS connection.
@@ -140,4 +144,8 @@ descubrimiento. Android y otras monedas quedan fuera del MVP.
 - 2026-12-01: controles adicionales offline para coinbase: una entrada con
   outpoint nulo y script de 2 a 100 bytes. Validacion contextual, importes,
   testigo e integracion al job siguen pendientes.
+- 2026-12-01: ensamblado acotado de coinbase desde `mining.notify`, extranonce
+  negociado y extranonce2 exacto; rechaza estructura no valida antes de
+  devolver bytes. Parser booleano de respuestas emparejadas por ID mantiene
+  `false` separado de errores del pool. Sin sesion, conexion o pagos.
 

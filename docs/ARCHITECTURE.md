@@ -150,6 +150,21 @@ The supported response shape follows the
 [`mining.subscribe` description](https://en.bitcoin.it/wiki/Stratum_mining_protocol#mining.subscribe);
 individual pool compatibility remains unverified.
 
+`Core.Pool.StratumBooleanResponseParser` checks the same bounded JSON-RPC
+response envelope, matched nonnegative request ID and boolean result used by
+methods such as authorize and submit. A `false` result remains a valid `false`
+response; a pool error is a separate outcome with its numeric code only, and
+the caller must associate the ID with its request before assigning meaning.
+This parser does not imply accepted shares or payments.
+
+`Core.Pool.StratumCoinbaseBuilder` inserts the negotiated extranonce1 and an
+extranonce2 of exactly the announced byte length between the parsed notify's
+prefix and suffix. It checks hex inputs and total size before decoding, then
+requires the assembled bytes to pass the offline non-witness coinbase
+structure check. It returns no bytes when validation fails. It does not derive
+the txid/Merkle root, validate all coinbase consensus rules, mutate job state,
+or open a connection.
+
 The offline native core can concatenate already-decoded coinbase parts and
 fold ordered siblings as `SHA256d(current || sibling)`. Inputs and outputs are
 raw digest bytes, not display-order hex; the coinbase txid is the SHA-256d of
