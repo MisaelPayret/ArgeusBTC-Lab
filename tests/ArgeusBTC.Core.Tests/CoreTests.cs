@@ -79,6 +79,23 @@ public class SafetyGateTests
     }
 
     [Fact]
+    public void Non_finite_or_negative_thermal_thresholds_block_start()
+    {
+        var invalidPolicies = new[]
+        {
+            new ThermalPolicy(TargetCelsius: double.NaN),
+            new ThermalPolicy(ReduceCelsius: double.PositiveInfinity),
+            new ThermalPolicy(PauseCelsius: double.NegativeInfinity),
+            new ThermalPolicy(ResumeBelowCelsius: double.NaN),
+            new ThermalPolicy(TargetCelsius: -1),
+            new ThermalPolicy(ResumeBelowCelsius: -1),
+        };
+
+        Assert.All(invalidPolicies, policy =>
+            Assert.False(SafetyGateEvaluator.CanStart(SafetyGateEvaluator.Evaluate(AllPass(policy: policy)))));
+    }
+
+    [Fact]
     public void Unknown_power_blocks_start() =>
         Assert.False(SafetyGateEvaluator.CanStart(SafetyGateEvaluator.Evaluate(AllPass() with { OnAcPower = null })));
 }

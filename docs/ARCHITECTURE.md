@@ -307,6 +307,8 @@ consentimiento de sesion aun vigente. Sensor >5 s, invalido o ausente causa
 stop; el cap CPU no garantiza temperatura/potencia.
 `SafetyGateEvaluator.CanStart` fails closed unless all six required gate IDs
 are present exactly once and every supplied gate passes.
+Thermal policy thresholds must be nonnegative and strictly ordered below the
+90 C pause ceiling; invalid numeric values block startup.
 
 La eleccion de proveedor termico para autorizar carga es pendiente. Existe un
 lector de consulta (`CpuTemperatureMonitor`) separado de esa compuerta: usa

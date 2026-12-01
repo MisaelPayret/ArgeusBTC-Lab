@@ -20,8 +20,10 @@ public sealed record ThermalPolicy(
     int StaleAfterSeconds = 5)
 {
     public bool IsCoherent =>
+        TargetCelsius >= 0 &&
         TargetCelsius < ReduceCelsius &&
         ReduceCelsius < PauseCelsius &&
+        ResumeBelowCelsius >= 0 &&
         ResumeBelowCelsius < PauseCelsius &&
         PauseCelsius <= 90 &&
         ResumeHoldSeconds > 0 &&
